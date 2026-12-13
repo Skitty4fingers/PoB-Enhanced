@@ -4,12 +4,27 @@
 calculation engine in a Docker container and adds a browser UI, build advisors, a REST API and an MCP server for
 AI agents.
 
+**Updated for Path of Exile 2 1.0** (PoB-Enhanced 0.2.4 and newer, on Path of Building 0.25.0). See [what's new for 1.0](#new-for-path-of-exile-2-10).
+
 **[Website](https://skitty4fingers.github.io/PoB-Enhanced/) · [Deployment guide](https://skitty4fingers.github.io/PoB-Enhanced/deploy.html) · [Run it](#run-it)**
 
 ![Passive tree with the advisor](docs/images/tree-advisor.png)
 
 Everything below is measured by PoB's own calculator in **your** build, for **your** Config tab settings. The app's
 **Help** tab (or the **?** button) walks through every tool.
+
+## New for Path of Exile 2 1.0
+
+- **The 1.0 passive tree and classes**: Duelist and Shadow with their ascendancies (Knight, Master at Arms, Assassin,
+  Infiltrator), the new tree artwork, and the 1.0 items, gems and mods. Path of Building doesn't have every 1.0 gem yet.
+- **Choice passives**: pick which effect a passive gives, such as Lessons in War. Picks are kept in share codes and
+  official tree links.
+- **Convert old builds**: one click moves a build to the 1.0 tree and lists what was lost or changed. You can undo it.
+- **Reforging advice**: which modifiers to replace with a Forgemark, which material to use, its price and the odds.
+- **Honest numbers**: passive stats Path of Building can't read yet are marked instead of silently counting as nothing.
+- **Current league prices** from poe.ninja, and an AI knowledge library updated from the 1.0 patch notes.
+
+Full list in the [changelog](docs/enhanced-changelog.md). Screenshots on this page were taken before 1.0.
 
 ## Features
 
@@ -29,8 +44,9 @@ named copies.
 
 **Passive tree**
 - The game's own PoE2 tree artwork: node icons, frames, socketed jewels, class and ascendancy art, curved orbits.
+- The current 1.0 tree, with one-click conversion for builds on an older one.
 - Tree links in the official PoE2 planner format (`pathofexile2.com/game/passive-skill-tree/...`), including
-  weapon-set and attribute choices.
+  weapon-set, attribute and choice passive picks.
 - **Advisor**: where your next passive point should go (with the path), which point to refund and move, and which
   +5 attribute nodes to switch, with reasons that respect your gear and gem attribute requirements.
 

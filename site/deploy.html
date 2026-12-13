@@ -46,6 +46,7 @@
       <p>PoB-Enhanced is one container. It needs no database, keeps its few files (your current build, saved builds and
         item art) in <code>/data</code>, and serves the web UI, the REST API and the MCP endpoint on a single port
         (<code>8080</code>). Pick the setup that matches where you want it to run.</p>
+      <p><strong>Updated for Path of Exile 2 1.0.</strong> The <code>latest</code> image has the 1.0 passive tree, classes, items and gems.</p>
 
       <h2 id="choose">Choose a setup</h2>
       <div class="choose">
@@ -276,6 +277,8 @@ ngrok http 8080                                    <span class="c"># or ngrok</s
         address private and stop the tunnel when you are done.</p></div>
 
       <h2 id="update">Updating</h2>
+      <p>For Path of Exile 2 1.0 you need PoB-Enhanced <strong>0.2.4 or newer</strong>; the version is next to the logo. After updating,
+        open a build from before 1.0 and press <strong>Convert to 1.0</strong> to move it to the new passive tree.</p>
       <div class="table-wrap"><table>
         <tr><th>Setup</th><th>Update</th></tr>
         <tr><td>docker run</td><td><code>docker pull ghcr.io/skitty4fingers/pob-enhanced:latest</code>, then
