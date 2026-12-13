@@ -670,12 +670,13 @@ class PoBService:
     def league(self, league: str | None = None) -> str | None:
         if league:
             return league
-        if self.source_league:
-            return self.source_league
         try:
+            # The league a build came from may have ended: it then has no prices or listings, so use the current one.
+            if self.source_league and any(lg["name"] == self.source_league for lg in market.leagues()):
+                return self.source_league
             return market.default_league()
         except Exception:  # noqa: BLE001 - poe.ninja unreachable; links just won't have a league
-            return None
+            return self.source_league
 
     def gear_slots(self) -> list[dict[str, Any]]:
         return self._memoised(("gear.slots",), lambda: self.call("gear.slots"))

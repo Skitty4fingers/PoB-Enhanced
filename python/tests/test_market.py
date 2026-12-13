@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from pob2 import codec, market
+from pob2.service import PoBService
 
 
 def test_trade_url_round_trips_query():
@@ -30,6 +31,17 @@ def test_leagues(monkeypatch):
     assert [lg["hardcore"] for lg in market.leagues()] == [False, True, False, True]
     assert market.default_league() == "Conquerors of Wraeclast"
     assert market.league_from_slug("conquerorsofwraeclast") == "Conquerors of Wraeclast"
+
+
+def test_ended_league_falls_back_to_the_current_one(monkeypatch):
+    names = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"]
+    monkeypatch.setattr(market, "_get_json", lambda url, ttl, **kw: [{"id": n, "name": n} for n in names])
+    service = PoBService()
+    service.source_league = "Forbidden Rites"
+    assert service.league() == "Conquerors of Wraeclast"
+    service.source_league = "Standard"
+    assert service.league() == "Standard"
+    assert service.league("Hardcore") == "Hardcore"
 
 
 @pytest.mark.parametrize(

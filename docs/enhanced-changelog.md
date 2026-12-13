@@ -22,6 +22,7 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 - **The current character and workspace** are named next to the logo and in the browser tab. The button switches between
   workspaces, showing the character in each.
 - Fixed: opening a workspace could briefly show an empty build while the saved one was loading.
+- Fixed: builds imported from a league that has ended use the current league for prices and trade searches.
 - Fixed: `add_skill_group` accepts "Fireball 20/0", as its description says.
 - **Weapon set 3** for builds that have it: allocating passives, gear slots and the unspent point count.
 - Guide files from the 1.0 planner: charm slots are matched, and the Guide tab says which passives the file leaves
