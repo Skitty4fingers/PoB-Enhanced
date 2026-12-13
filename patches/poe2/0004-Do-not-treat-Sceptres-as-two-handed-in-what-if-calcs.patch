@@ -18,8 +18,8 @@ diff --git a/src/Modules/CalcSetup.lua b/src/Modules/CalcSetup.lua
 index 95b78f6bc..ccffe615e 100644
 --- a/src/Modules/CalcSetup.lua
 +++ b/src/Modules/CalcSetup.lua
-@@ -1226,7 +1226,8 @@ function calcs.initEnv(build, mode, override, specEnv)
- 				item = build.itemsTab.items[slot.selItemId]
+@@ -1267,7 +1267,8 @@ function calcs.initEnv(build, mode, override, specEnv)
+ 				end
  			end
  			-- if we are replacing the main hand weapon, we should unequip the off hand weapon if it's not allowed
 -			local overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand

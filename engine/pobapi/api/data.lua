@@ -63,9 +63,11 @@ end
 function M.bases(params)
 	local query = params.query or ""
 	local res = util.array()
-	for name, base in pairs(data.itemBases) do
-		if (query == "" or util.contains(name, query)) and (not params.type or util.contains(base.type, params.type)) then
-			res[#res + 1] = { name = name, type = base.type, subType = base.subType, level = base.req and base.req.level }
+	-- Keyed by metadata id since 1.0; several bases can share a display name (same-named wands with other skills).
+	for id, base in pairs(data.itemBases) do
+		if not base.hidden and (query == "" or util.contains(base.name, query)) and (not params.type or util.contains(base.type, params.type)) then
+			res[#res + 1] = { id = id, name = base.name, type = base.type, subType = base.subType, level = base.req and base.req.level,
+				implicit = base.implicit and util.strip(base.implicit) or nil }
 		end
 	end
 	return limitList(res, params.limit)

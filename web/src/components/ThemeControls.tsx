@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { Check, Palette } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BuildInfo } from "../api/types";
 import { setAccentFor, setThemeSettings, THEMES, useThemeSettings } from "../theme";
+import { classArtUrl, useArtManifest } from "./ClassPortrait";
 
 /** Header button: pick a theme and toggle the ascendancy backdrop. */
 export function ThemePicker() {
@@ -44,11 +44,6 @@ export function ThemePicker() {
   );
 }
 
-interface ArtManifest {
-  atlases: Record<string, { kind: string }>;
-  names: Record<string, [string, number][]>;
-}
-
 /** Keeps the accent in step with the build and draws its ascendancy artwork, very faintly, behind the main area. */
 export function AscendancyBackdrop({ info }: { info?: BuildInfo }) {
   const { backdrop } = useThemeSettings();
@@ -56,23 +51,14 @@ export function AscendancyBackdrop({ info }: { info?: BuildInfo }) {
 
   const version = info?.treeVersion;
   // Same artwork the tree tab uses; absent when scripts/build_tree_art.py has not been run.
-  const manifest = useQuery({
-    queryKey: ["tree-art-manifest", version],
-    queryFn: async () => {
-      const res = await fetch(`/tree-art/${version}/manifest.json`);
-      return res.ok ? ((await res.json()) as ArtManifest) : null;
-    },
-    enabled: backdrop && !!version,
-    staleTime: Infinity,
-    retry: false,
-  });
+  const manifest = useArtManifest(version, backdrop);
   const name = info?.ascendClassName ?? info?.className;
-  const entry = manifest.data && name ? manifest.data.names[`Classes${name}`]?.[0] : undefined;
-  if (!backdrop || !entry || manifest.data?.atlases[entry[0]]?.kind !== "files") return null;
+  const url = classArtUrl(manifest.data, version, name);
+  if (!backdrop || !url) return null;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-contain bg-center bg-no-repeat opacity-[0.11] md:left-72"
       style={{
-        backgroundImage: `url(/tree-art/${version}/${entry[0]}/${entry[1]}.webp)`,
+        backgroundImage: `url(${url})`,
         backgroundOrigin: "content-box",
         padding: "6vh 4vw",
         filter: "saturate(0.75)",

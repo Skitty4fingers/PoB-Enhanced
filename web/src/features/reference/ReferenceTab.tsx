@@ -6,6 +6,7 @@ import { useBuildMutation, useReference } from "../../api/hooks";
 import type { ImpactStep, ReferenceCompare, ReferenceImpact, ReferenceSummary } from "../../api/types";
 import { DeltaTable } from "../../components/DeltaTable";
 import { ErrorText } from "../../components/ErrorText";
+import { UnreadTag } from "../../components/Unread";
 
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
 const tone = (v: number) => (v > 0.05 ? "text-good" : v < -0.05 ? "text-bad" : "text-ink-400");
@@ -102,6 +103,7 @@ function StepTable({ rows, action, empty }: { rows: ImpactStep[]; action?: (r: I
               <td className="py-1.5 pr-3">
                 <span className={r.type === "Keystone" ? "text-rare" : "text-gold-soft"}>{r.name}</span>
                 <span className="ml-2 text-xs text-ink-400">{r.ascendancy ?? r.type}</span>
+                <UnreadTag nodes={r.unread} />
               </td>
               <td className="pr-3 tabular-nums">{Math.abs(r.points)}</td>
               <td className={`pr-3 tabular-nums ${tone(r.dpsPercent)}`}>{pct(r.dpsPercent)}</td>
@@ -205,6 +207,18 @@ function Loaded({ summary }: { summary: ReferenceSummary }) {
           </button>
         }
       >
+        {c && (c.passives.disconnected.length > 0 || c.passives.undecided.length > 0) && (
+          <ul className="mb-3 space-y-1 text-sm text-ink-400">
+            {c.passives.disconnected.length > 0 && (
+              <li title={c.passives.disconnected.map((n) => n.name).join(", ")}>
+                {c.passives.disconnected.length} guide passives aren&apos;t linked to the rest of its tree, so applying it leaves them out. The file skips the passives in between.
+              </li>
+            )}
+            {c.passives.undecided.map((n) => (
+              <li key={n.id}>The file doesn&apos;t say which effect to pick on {n.name}: {n.options.join(", ")}. Check the guide, then pick it on the Tree tab.</li>
+            ))}
+          </ul>
+        )}
         {impact.isLoading ? <p className="text-sm text-ink-400">Calculating…</p> : i && (
           <>
             <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4">

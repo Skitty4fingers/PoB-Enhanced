@@ -24,6 +24,7 @@ function M.info()
 		level = b.characterLevel,
 		levelAutoMode = b.characterLevelAutoMode,
 		treeVersion = spec.treeVersion,
+		latestTreeVersion = latestTreeVersion,
 		targetVersion = b.targetVersion,
 		pointsUsed = used,
 		ascendancyPointsUsed = ascUsed,

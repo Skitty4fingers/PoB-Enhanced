@@ -68,8 +68,9 @@ end
 function M.slots()
 	local b = session.build()
 	local res = util.array()
+	local sets = b.itemsTab:GetWeaponSetCount()
 	for _, slot in ipairs(b.itemsTab.orderedSlots) do
-		if not slot.nodeId then
+		if not slot.nodeId and (slot.weaponSet or 1) <= sets then
 			res[#res + 1] = slot.slotName
 		end
 	end

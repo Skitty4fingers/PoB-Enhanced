@@ -359,24 +359,45 @@ def search_passives(
     include_minor: Annotated[bool, Field(description="Include small (non-notable) nodes")] = False,
     limit: int = 25,
 ) -> list[dict[str, Any]]:
-    """Find passive nodes. pathLength = points needed to reach an unallocated node."""
+    """Find passive nodes. pathLength = points needed to reach an unallocated node. unread = stat lines PoB can't
+    read: they are missing from every number, so judge them by their text."""
     return svc().call("tree.search", query=query, includeMinor=include_minor, limit=limit)
 
 
 @tool(READ)
 def compare_passives(add: NodeIds | None = None, remove: NodeIds | None = None) -> dict[str, Any]:
-    """What-if: stat changes from allocating (including path) and/or removing nodes. No changes made."""
+    """What-if: stat changes from allocating (including path) and/or removing nodes. No changes made.
+    unread = stat lines PoB can't read and leaves out of the changes."""
     return svc().call("stats.compare_nodes", add=add, remove=remove)
 
 
 @tool(WRITE)
 def allocate_passives(
     ids: NodeIds,
-    weapon_set: Annotated[int, Field(ge=0, le=2, description="0 normal points, 1 or 2 weapon set points")] = 0,
+    weapon_set: Annotated[
+        int, Field(ge=0, le=3, description="0 normal points, 1 or 2 weapon set points (3 if the build has a third set)")
+    ] = 0,
 ) -> dict[str, Any]:
     """Allocate nodes, pathing through the shortest route. Unreachable ids are listed in 'failed'.
     Use the weaponSet that get_advice reports for a step."""
     return svc().call("tree.allocate", ids=ids, weaponSet=weapon_set)
+
+
+@tool(WRITE)
+def set_passive_choice(
+    node_id: int,
+    choice: Annotated[int | str, Field(description="Effect id (preferred) or name from the node's `choices`")],
+) -> dict[str, Any]:
+    """Pick the effect of an allocated choice passive (Bannerlord, Infernal Covenant, Lessons in War...).
+    Nodes list their `choices`; the first is picked on allocation. Passives tied to the old choice are refunded."""
+    return svc().set_passive_choice(node_id, choice)
+
+
+@tool(REPLACE)
+def convert_tree() -> dict[str, Any]:
+    """Move a build saved on an older passive tree (treeVersion != latestTreeVersion) to the newest one. `conversion`
+    lists passives that were removed, unlinked or changed, and jewels that came out. Undo brings the old tree back."""
+    return svc().call("tree.convert")
 
 
 @tool(WRITE)
@@ -476,7 +497,8 @@ def reference_impact(level: Level = None, limit: int = 20) -> dict[str, Any]:
 
 @tool(REPLACE)
 def apply_reference_tree(level: Level = None) -> dict[str, Any]:
-    """Replace the passive tree with the reference tree (keeps class; attribute choices preserved)."""
+    """Replace the passive tree with the reference tree (keeps class; attribute choices preserved).
+    skipped = guide passives nothing links to the tree; undecided = choice passives whose effect the file omits."""
     return svc().apply_reference_tree(level)
 
 
@@ -485,7 +507,8 @@ def get_advice(
     metric: Annotated[str, Field(description="balanced, dps or ehp")] = "balanced", level: Level = None
 ) -> dict[str, Any]:
     """Where the next passive point should go (with path), which allocated point to move, and recommended vs
-    current attribute node choices with reasons. Follows the reference guide when one is loaded. No changes made."""
+    current attribute node choices with reasons. Follows the reference guide when one is loaded. No changes made.
+    unmeasured = nearby notables with stats PoB can't read (`lines`): tell the user, don't call them worthless."""
     return svc().advice(metric, level)
 
 
@@ -640,6 +663,23 @@ def suggest_unique_jewels(
     to decide what to buy), 'worn' (Limited-to-1 uniques already worn are not suggested again) and 'itemSockets'
     (sockets an item creates, e.g. via Cadigan's Epiphany: rare or magic jewels only, never uniques)."""
     return svc().unique_jewels(metric, slot, league)
+
+
+@tool(READ)
+def reforge_advice(
+    slot: Annotated[str | None, Field(description="Gear or jewel slot. Omit for every worn rare")] = None,
+    metric: Metric = "balanced",
+    item_text: Annotated[str | None, Field(description="Analyse this pasted item instead (slot optional)")] = None,
+    league: Annotated[str | None, Field(description="Trade league for material prices")] = None,
+) -> Any:
+    """Which modifiers of a rare to replace by reforging (Forgemarks, new in 1.0) and with which material: what each
+    modifier is worth now, the average gain and odds of a better one, best outcomes and material prices. The new
+    modifier is random and permanent, and an item can be reforged only once, so mark everything first. Odds assume
+    every tier is equally likely (PoB has no weights), so real ones are usually lower. `recycle` is the older
+    three-rares-into-one Forgemaster's Bench."""
+    if not slot and not item_text:
+        return svc().reforge_overview(metric, league)
+    return svc().reforge_advice(slot, metric, item_text, league)
 
 
 @tool(READ)

@@ -256,7 +256,9 @@ export function draw(ctx: CanvasRenderingContext2D, layout: TreeLayout, byId: Ma
       const dim = otherAscendancy(n);
       if (dim) ctx.globalAlpha = 0.5;
       const chosen = layout.attributes?.[String(n.id)];
-      const iconName = (chosen && n.options?.find((o) => o.name === chosen)?.icon) || n.icon;
+      const picked = layout.choices?.[String(n.id)];
+      const iconName = (chosen && n.options?.find((o) => o.name === chosen)?.icon)
+        || (picked && n.choices?.find((o) => o.id === picked)?.icon) || n.icon;
       const icon = n.type === "Socket" ? null : art.sprite(iconName, !lit);
       if (icon && n.r) drawIcon(ctx, icon, n.x, n.y, n.r);
       const state = alloc ? 2 : s.highlighted.has(n.id) || s.hovered === n.id ? 1 : 0;

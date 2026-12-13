@@ -363,6 +363,8 @@ local function slotFor(b, item, wanted)
 	return { primary }
 end
 
+M._slotFor = slotFor
+
 -- "Check before you buy": every damage skill (counting totems), Spirit/totems, defences, requirements, verdict.
 function M.check_item(params)
 	local b = session.build()

@@ -169,8 +169,12 @@ function M.compare_nodes(params)
 	local pointDelta = 0
 	for _ in pairs(override.addNodes or { }) do pointDelta = pointDelta + 1 end
 	for _ in pairs(override.removeNodes or { }) do pointDelta = pointDelta - 1 end
+	local touched = { }
+	for node in pairs(override.addNodes or { }) do touched[#touched + 1] = node end
+	for node in pairs(override.removeNodes or { }) do touched[#touched + 1] = node end
+	table.sort(touched, function(a, c) return a.id < c.id end)
 	local newOutput = calcFunc(override)
-	return { pointDelta = pointDelta, changes = diff(baseOutput, newOutput), budget = require("pobapi.api.budget")._compare(baseOutput, newOutput) }
+	return { unread = require("pobapi.unread").nodes(touched), pointDelta = pointDelta, changes = diff(baseOutput, newOutput), budget = require("pobapi.api.budget")._compare(baseOutput, newOutput) }
 end
 
 -- What-if for an item. Slot defaults to the item's primary slot.

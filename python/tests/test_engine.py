@@ -30,7 +30,7 @@ def witch(service):
 
 def test_engine_loads_upstream_fixes(service):
     patched = service.call("worker.ping")["patched"]
-    assert {"Modules/CalcOffence.lua", "Classes/CalcsTab.lua", "Classes/TradeQuery.lua"} <= set(patched)
+    assert {"Modules/CalcOffence.lua", "Modules/CalcSetup.lua", "Classes/TradeQuery.lua"} <= set(patched)
 
 
 def test_unique_jewels_without_sockets(witch):
@@ -280,11 +280,98 @@ def test_tree_url_official_example(service):
     assert tree["className"] == "Druid" and tree["pointsUsed"] == 0
 
 
+@pytest.mark.parametrize(("ascendancy", "link_id"), [("Deadeye", 1), ("Pathfinder", 3)])
+def test_tree_url_uses_official_ascendancy_ids(service, ascendancy, link_id):
+    # GGG counts the unreleased second Ranger ascendancy, PoB doesn't.
+    service.new_build("Ranger", ascendancy, 90)
+    link = service.call("tree.export_url")
+    assert base64.urlsafe_b64decode(link["code"])[4:6] == bytes([2, link_id])
+    service.new_build("Witch", None, 90)
+    tree = service.call("tree.import_url", url=link["url"])
+    assert (tree["className"], tree["ascendClassName"]) == ("Ranger", ascendancy)
+
+
+def test_classes_of_1_0(service):
+    service.new_build()
+    classes = {c["name"]: c["ascendancies"] for c in service.call("data.classes")}
+    assert len(classes) == 10
+    assert classes["Duelist"] == ["Knight", "Master at Arms"]
+    assert classes["Shadow"] == ["Assassin", "Infiltrator"]
+
+
+def test_choice_passives(service):
+    service.new_build("Duelist", "Master at Arms", 90)
+    lessons = next(n for n in service.call("tree.search", query="Lessons in War") if n.get("choices"))
+    names = [c["name"] for c in lessons["choices"]]
+    assert names == ["Redblade", "Mutewind", "Brinerot"]
+    with pytest.raises(EngineError, match="Allocate"):
+        service.set_passive_choice(lessons["id"], "Mutewind")
+    service.call("tree.allocate", ids=[lessons["id"]])
+
+    def picked():
+        node = service.call("tree.node", id=lessons["id"])
+        return next(c["name"] for c in node["choices"] if c.get("selected"))
+
+    assert picked() == "Redblade"  # the first effect, as PoB picks on allocation
+    # A passive of another choice is refused with the reason, and works once that choice is picked.
+    avalanche = next(n for n in service.call("tree.search", query="Avalanche") if n.get("requires"))
+    result = service.call("tree.allocate", ids=[avalanche["id"]])
+    assert result["failed"] == [avalanche["id"]] and "Mutewind" in result["failedReasons"][str(avalanche["id"])]
+    service.set_passive_choice(lessons["id"], "Mutewind")
+    assert picked() == "Mutewind"
+    assert service.call("tree.allocate", ids=[avalanche["id"]])["failed"] == []
+    assert service.tree_layout()["choices"] == {
+        str(lessons["id"]): next(c["id"] for c in lessons["choices"] if c["name"] == "Mutewind")
+    }
+    # The choice survives an official link and a share code.
+    link = service.call("tree.export_url")["url"]
+    xml = service.call("build.export_xml")["xml"]
+    for restore in (("tree.import_url", {"url": link}), ("build.load_xml", {"xml": xml})):
+        service.call("tree.reset")
+        service.call(restore[0], **restore[1])
+        assert picked() == "Mutewind"
+        assert service.call("tree.node", id=avalanche["id"])["allocated"]
+    # Changing it refunds what depended on the old one.
+    service.set_passive_choice(lessons["id"], "Redblade")
+    assert not service.call("tree.node", id=avalanche["id"])["allocated"]
+    with pytest.raises(EngineError, match="Unknown choice"):
+        service.set_passive_choice(lessons["id"], "Nope")
+
+
+def test_weapon_set_three_needs_the_passive(service):
+    service.new_build("Warrior", "Titan", 90)
+    node = next(n for n in service.call("tree.search", query="Melee Damage", includeMinor=True) if not n["allocated"])
+    with pytest.raises(EngineError, match="no weapon set 3"):
+        service.call("tree.allocate", ids=[node["id"]], weaponSet=3)
+
+    service.new_build("Duelist", "Master at Arms", 90)
+    unlock = next(
+        n
+        for n in service.call("tree.search", query="additional Weapon Set")
+        if any("Gain an additional Weapon Set" in line for line in n["stats"])
+    )
+    assert not any("Set 3" in slot for slot in service.call("items.slots"))
+    assert service.call("tree.allocate", ids=[unlock["id"]])["failed"] == []
+    assert {"Weapon 1 Set 3", "Weapon 2 Set 3"} <= set(service.call("items.slots"))
+    before = service.call("health.check")
+    node = next(n for n in service.call("tree.search", query="Damage", includeMinor=True) if not n.get("ascendancy"))
+    tree = service.call("tree.allocate", ids=[node["id"]], weaponSet=3)
+    assert tree["failed"] == [] and any(n.get("weaponSet") == 3 for n in tree["nodes"])
+    assert before and service.call("health.check")
+
+
+def test_bases_use_display_names(service):
+    service.new_build()
+    bases = service.call("data.bases", query="Wand", limit=500)
+    assert any(b["name"] == "Bone Wand" for b in bases)
+    assert not any(b["name"].startswith("Metadata/") for b in bases)
+
+
 def test_tree_layout_has_artwork(service):
     layout = service.tree_layout()
     assert layout["classes"] and layout["ascendancies"]
     notable = next(n for n in layout["nodes"] if n["type"] == "Notable" and not n.get("ascendancy"))
-    assert notable["icon"].endswith(".dds") and len(notable["frame"]) == 3 and notable["r"] > 0
+    assert notable["icon"].endswith(".png") and len(notable["frame"]) == 3 and notable["r"] > 0
     assert any(len(e) == 5 for e in layout["edges"])  # orbit arcs
 
 
@@ -412,7 +499,7 @@ Test Coat
 Conjurer Mantle
 Item Level: 80
 Sockets: S S
-Rune: Legacy of Blackbraid
+Rune: Citaqualotl's Thesis
 Rune: None
 +100 to maximum Life"""
 
@@ -422,17 +509,19 @@ def test_socket_advice_and_plan(witch):
     advice = witch.socket_advice()
     coat = next(s for s in advice["slots"] if s["slot"] == "Body Armour")
     first, empty = coat["sockets"]
-    assert first["current"] == "Legacy of Blackbraid" and "score" in first["worth"]
+    assert first["current"] == "Citaqualotl's Thesis" and "score" in first["worth"]
     assert empty["current"] == "None" and empty["legalOptions"] > 0
-    # Another "Legacy of" rune shares Blackbraid's character-wide limit, so it is flagged, not offered as legal.
+    # Ancient augments share one character-wide limit, so another is flagged, not offered as legal.
     blocked = witch.call("sockets.analyze", slot="Body Armour", limit=200)["slots"][0]["sockets"][1]["alternatives"]
-    legacies = [a for a in blocked if a["name"].startswith("Legacy of")]
-    assert legacies and all(a.get("blockedBy") for a in legacies)
+    ancient = [a for a in blocked if a.get("limitId") == "AncientAugment"]
+    assert ancient and all(a.get("blockedBy") for a in ancient)
+    # "Legacy of" runes are bound to the item they came on since 1.0: never offered.
+    assert not any(a["name"].startswith("Legacy of") for a in blocked)
     # Limits count every equipped item even when only one slot is analysed.
     witch.call("items.equip", text="Rarity: RARE\nTest Boots\nIron Greaves\nItem Level: 80\nSockets: S\nRune: None")
     boots = witch.call("sockets.analyze", slot="Boots", limit=200)["slots"][0]["sockets"][0]["alternatives"]
-    legionstride = next(a for a in boots if a["name"] == "Legacy of Legionstride")
-    assert legionstride["blockedBy"][0]["slot"] == "Body Armour"
+    ancient = next(a for a in boots if a.get("limitId") == "AncientAugment")
+    assert ancient["blockedBy"][0]["slot"] == "Body Armour"
     before = witch.call("stats.get", keys=["TotalEHP", "Life"])
     plan = witch.socket_plan(max_swaps=2)
     assert plan["steps"] and plan["total"]["score"] > 0
@@ -466,6 +555,25 @@ def test_budget_spell_totem_cap(service):
     assert (budget["totemCap"], budget["totems"], budget["spiritLimited"]) == (7, 5, True)
     service.call("config.set", values={"TotemsSummoned": 3})
     assert service.budget()["totems"] == 3
+
+
+def test_reference_reports_gaps_in_a_1_0_guide(service):
+    """1.0 planner files use Charm1, don't say which effect a choice passive takes, and can skip linking passives."""
+    service.new_build("Duelist", "Master at Arms", 90)
+    guide = {
+        "ascendancy": "Duelist1",
+        "passives": [{"id": i} for i in ("AscendancyDuelist1StyleSelection1", "strength54", "strength54")],
+        "inventory_slots": [{"inventory_id": "Charm1", "slot_x": 0}, {"inventory_id": "Weapon3", "slot_x": 0}],
+    }
+    service.set_reference(json.dumps(guide))
+    cmp = service.reference_compare()
+    assert [i["slot"] for i in cmp["items"]] == ["Charm 1", "Weapon 1 Set 3"]
+    assert cmp["passives"]["undecided"][0]["name"] == "Formative Years"
+    assert len(cmp["passives"]["undecided"][0]["options"]) == 3
+    assert "strength54" not in cmp["passives"]["unknown"] and len(cmp["passives"]["disconnected"]) == 2
+    applied = service.apply_reference_tree()
+    assert [n["id"] for n in applied["skipped"]] == [n["id"] for n in cmp["passives"]["disconnected"]]
+    service.clear_reference()
 
 
 def test_reference_rejects_non_build_files(service):
@@ -502,3 +610,109 @@ def test_layout(service):
     assert len(layout["nodes"]) > 1000
     ids = {n["id"] for n in layout["nodes"]}
     assert all(e[0] in ids and e[1] in ids for e in layout["edges"][:200])
+
+
+def test_unread_passive_lines_are_reported(service):
+    service.new_build("Duelist", "Master at Arms", 90)
+    hit = next(n for n in service.call("tree.search", query="Tsoatha's Blessing") if n["type"] == "Notable")
+    node = service.call("tree.node", id=hit["id"])
+    assert node["unread"] and set(node["unread"]) <= set(node["stats"])
+    unread = service.call("stats.compare_nodes", add=[hit["id"]])["unread"]
+    assert hit["id"] in [n["id"] for n in unread]
+    # Lines about the tree itself (a choice passive) are not missing stats.
+    layout = service.tree_layout()
+    assert not any(line.startswith("Select ") for n in layout["nodes"] for line in n.get("unread") or [])
+    plan = service.call("advisor.plan")
+    assert plan["unmeasured"] and all(u["lines"] for u in plan["unmeasured"])
+
+
+def test_convert_old_tree(service):
+    service.new_build("Warrior", "Titan", 90)
+    with pytest.raises(EngineError, match="already uses"):
+        service.call("tree.convert")
+    xml = service.call("build.export_xml")["xml"].replace('treeVersion="1_0"', 'treeVersion="0_5"')
+    service.call("build.load_xml", xml=xml)
+    info = service.info()
+    assert (info["treeVersion"], info["latestTreeVersion"]) == ("0_5", "1_0")
+    assert any(f["area"] == "passive tree" for f in service.call("health.check")["findings"])
+    notables = sorted(
+        (n for n in service.call("tree.search", query="increased", limit=400) if n["type"] == "Notable"),
+        key=lambda n: n.get("pathLength") or 99,
+    )
+    for node in notables[:12]:
+        tree = service.call("tree.allocate", ids=[node["id"]])
+    attributes = [n["id"] for n in tree["nodes"] if n.get("isAttribute")]
+    service.set_attributes([{"id": i, "attribute": "Dexterity"} for i in attributes])
+    before = service.call("tree.get")
+    after = service.call("tree.convert")
+    result = after["conversion"]
+    assert after["treeVersion"] == "1_0"
+    assert (after["className"], after["ascendClassName"]) == ("Warrior", "Titan")
+    assert result["kept"] > 0
+    assert (
+        not set(attributes)
+        - {n["id"] for n in after["nodes"]}
+        - {n["id"] for n in result["removed"] + result["unlinked"]}
+    )
+    assert all(n["name"] == "Dexterity" for n in after["nodes"] if n.get("isAttribute"))
+    service.undo()
+    undone = service.call("tree.get")
+    assert undone["treeVersion"] == "0_5" and undone["pointsUsed"] == before["pointsUsed"]
+
+
+RARE_RING = """Item Class: Rings
+Rarity: Rare
+Doom Whorl
+Sapphire Ring
+--------
+Item Level: {level}
+--------
++25% to Cold Resistance (implicit)
+--------
++85 to maximum Life
+Adds 3 to 60 Lightning damage to Attacks
++30% to Fire Resistance
+6 Life Regeneration per second{extra}"""
+
+
+def test_reforge_advice_and_apply(service):
+    service.new_build("Sorceress", None, 90)
+    service.call("skills.add", gems=["Fireball 20/0"], makeMain=True)
+    service.call("items.equip", text=RARE_RING.format(level=80, extra=""), slot="Ring 1")
+    advice = service.call("reforge.advise", slot="Ring 1")
+    assert [m["type"] for m in advice["mods"]] == ["Prefix", "Prefix", "Suffix", "Suffix"]
+    # The basic material stops at item level 64; the others set a floor for what can roll.
+    assert [m["name"] for m in advice["materials"] if m["usable"]] == ["Auric Gold", "Eternal Gold"]
+    life, attack, _, regen = advice["mods"]
+    assert life["worth"] > 1 and abs(attack["worth"]) < 0.05
+    auric, eternal = regen["options"]
+    assert auric["outcomes"] > eternal["outcomes"] > 0
+    marked = [r["lines"][0] for r in advice["recommended"]]
+    assert attack["lines"][0] in marked and life["lines"][0] not in marked
+
+    pick = next(r for r in advice["recommended"] if r["lines"] == attack["lines"])
+    with pytest.raises(EngineError, match="can't roll"):
+        service.call("reforge.apply", slot="Ring 1", changes=[{"indexes": attack["indexes"], "id": "Nope"}])
+    service.call("reforge.apply", slot="Ring 1", changes=[{"indexes": attack["indexes"], "id": pick["best"][0]["id"]}])
+    again = service.call("reforge.advise", slot="Ring 1")
+    assert "only be reforged once" in again["blocked"]
+    service.undo()
+    assert not service.call("reforge.advise", slot="Ring 1").get("blocked")
+
+
+def test_reforge_limits(service):
+    low = service.call("reforge.advise", slot="Ring 1", text=RARE_RING.format(level=30, extra=""))
+    assert [m["name"] for m in low["materials"] if m["usable"]] == ["Vermilion Gold"]
+    corrupted = RARE_RING.format(level=80, extra="\n--------\nCorrupted")
+    assert "Corrupted" in service.call("reforge.advise", slot="Ring 1", text=corrupted)["blocked"]
+    marked = service.call(
+        "reforge.advise", slot="Ring 1", text=RARE_RING.format(level=80, extra="\nForgemark (Jewellery)")
+    )
+    assert marked["mods"][-1]["marked"]
+    # Without a slot the item picks its own.
+    assert service.call("reforge.advise", text=RARE_RING.format(level=80, extra=""))["slot"] == "Ring 1"
+    jewel = "Rarity: RARE\nTest Shard\nSapphire\n--------\nItem Level: 80\n--------\n10% increased Spell Damage"
+    with pytest.raises(EngineError, match="jewel socket"):
+        service.call("reforge.advise", text=jewel)
+    with pytest.raises(EngineError, match="doesn't fit"):
+        service.call("reforge.advise", slot="Gloves", text=RARE_RING.format(level=80, extra=""))

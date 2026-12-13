@@ -3,6 +3,36 @@
 Versions of the enhanced layer (engine API, MCP server, REST API, web UI). The upstream Path of Building changes
 are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
+## Unreleased: Path of Exile 2 1.0
+
+- **Path of Building 0.25.0** plus its post-release fixes (upstream `dev` at 868135ae4): the 1.0 passive tree, the
+  Duelist and Shadow classes with Knight, Master at Arms, Assassin and Infiltrator, and the 1.0 items, gems and mods.
+  PoB itself does not have every 1.0 gem yet.
+- **Choice passives.** Some 1.0 passives hold several effects and you pick one (Lessons in War: Redblade, Mutewind or
+  Brinerot). Pick it on the Tree tab, with `set_passive_choice` or `POST /api/tree/choice`. Picks are kept in share
+  codes, official tree links and when a guide's tree is applied. A passive that needs another pick says which one.
+- **Reforging** (Upgrades tab, `reforge_advice`): which modifiers of a worn or pasted rare to replace with a Forgemark,
+  which material, its price, the average gain and the odds of a better item. All marks are rolled together, since an
+  item can be reforged only once. An outcome can be tried on the item in the planner. Odds treat every tier as equally
+  likely (PoB has no 1.0 weights). Bloodforged modifiers are named but not measured.
+- **Old builds move to the 1.0 tree** with one click or `convert_tree`. The result lists passives that were lost or
+  changed and jewels that came out, and it can be undone.
+- **Stats PoB can't read are marked** on passives (`unread`), in comparisons and in guide steps. The advisor lists nearby
+  ones under "Can't be measured" and no longer suggests refunding them.
+- **The current character and workspace** are named next to the logo and in the browser tab. The button switches between
+  workspaces, showing the character in each.
+- Fixed: opening a workspace could briefly show an empty build while the saved one was loading.
+- Fixed: `add_skill_group` accepts "Fireball 20/0", as its description says.
+- **Weapon set 3** for builds that have it: allocating passives, gear slots and the unspent point count.
+- Guide files from the 1.0 planner: charm slots are matched, and the Guide tab says which passives the file leaves
+  unlinked and which choice passives it doesn't give an effect for (`disconnected`, `undecided`, `skipped`).
+- 1.0 tree artwork; `scripts/build_tree_art.py` reads the new WebP sheets.
+- Fixed: official tree links of some ascendancies (Pathfinder) opened without the ascendancy in GGG's planner.
+- Leagues, prices and Forgemark prices use poe.ninja's public economy API, with conditional requests.
+- Gear advice and base search use display names again (1.0 data keys bases by metadata id).
+- New upstream fix `patches/poe2/0005`: item quality reaches the skills the item grants. 0002 was fixed upstream.
+- The game fact library is updated for 1.0 and has a new crafting file.
+
 ## 0.2.3 (2026-11-05)
 
 - Item check returns `unsupported`, the mod lines PoB can't parse, as its comments always said it did (it was computed

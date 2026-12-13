@@ -61,7 +61,7 @@ class NodeIds(BaseModel):
 
 
 class NodeAllocation(NodeIds):
-    weapon_set: int = Field(0, ge=0, le=2)
+    weapon_set: int = Field(0, ge=0, le=3)
 
 
 class NodeCompare(BaseModel):
@@ -137,6 +137,17 @@ def health() -> dict[str, Any]:
 def version() -> dict[str, Any]:
     """Package version, git commit and build time: compare the commit with `git rev-parse --short=9 HEAD`."""
     return build_info(find_repo_root())
+
+
+class WorkspaceNames(BaseModel):
+    names: list[str] = Field(max_length=20)
+
+
+@router.post("/workspaces/summary")
+def workspace_summaries(body: WorkspaceNames) -> list[dict[str, Any]]:
+    """The character in each named workspace. There is no list of all workspaces: a name is what gives access to one."""
+    version = svc().info().get("latestTreeVersion")
+    return [{**workspaces.registry.summary(name), "latestTreeVersion": version} for name in body.names]
 
 
 @router.get("/workspace")
@@ -219,6 +230,38 @@ def design_rare(
     league: str | None = None,
 ) -> Any:
     return svc().design_rare(slot, metric, itemLevel, league)
+
+
+class ReforgeItem(BaseModel):
+    slot: str | None = Field(None, description="Omit to use the slot the item fits")
+    text: str = Field(description="Full item text (Ctrl+C in game)")
+    metric: Literal["balanced", "dps", "ehp"] = "balanced"
+
+
+class ReforgeApply(BaseModel):
+    slot: str
+    changes: list[dict[str, Any]] = Field(description="[{indexes: [line numbers], id: new modifier, range: 0-1}]")
+
+
+@router.get("/reforge")
+def reforge_advice(
+    slot: str | None = None, metric: Literal["balanced", "dps", "ehp"] = "balanced", league: str | None = None
+) -> Any:
+    """Which modifiers to replace at the Reforging Bench: one slot in full, or every worn rare."""
+    service = svc()
+    return service.reforge_advice(slot, metric, None, league) if slot else service.reforge_overview(metric, league)
+
+
+@router.post("/reforge/item")
+def reforge_item(body: ReforgeItem) -> Any:
+    """The same advice for a pasted item that isn't worn."""
+    return svc().reforge_advice(body.slot, body.metric, body.text)
+
+
+@router.post("/reforge/apply")
+def reforge_apply(body: ReforgeApply) -> Any:
+    """Put a reforge outcome on the worn item, to see what it would do."""
+    return svc().call("reforge.apply", slot=body.slot, changes=body.changes)
 
 
 @router.get("/check")
@@ -409,6 +452,12 @@ def reset_tree() -> Any:
     return svc().call("tree.reset")
 
 
+@router.post("/tree/convert")
+def convert_tree() -> Any:
+    """Move the build to the newest passive tree; `conversion` lists what was lost or changed."""
+    return svc().call("tree.convert")
+
+
 @router.post("/tree/import-url")
 def import_tree(body: TreeUrl) -> Any:
     return svc().call("tree.import_url", url=body.url)
@@ -440,6 +489,16 @@ def get_custom_mods() -> Any:
 @router.put("/config/custom-mods")
 def put_custom_mods(body: CustomMods) -> Any:
     return svc().call("config.custom_mods", text=body.text)
+
+
+class PassiveChoice(BaseModel):
+    id: int
+    choice: int | str = Field(description="Effect id (from the node's `choices`) or its name")
+
+
+@router.post("/tree/choice")
+def set_passive_choice(body: PassiveChoice) -> Any:
+    return svc().set_passive_choice(body.id, body.choice)
 
 
 @router.post("/tree/attributes")

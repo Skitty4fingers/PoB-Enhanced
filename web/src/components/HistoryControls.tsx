@@ -3,28 +3,13 @@ import { FolderOpen, History, Redo2, Save, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useBuildMutation } from "../api/hooks";
+import type { SavedBuild } from "../api/types";
 import { ErrorText } from "./ErrorText";
+import { ago } from "./format";
 import { Modal } from "./Modal";
 
 type Entry = { id: number; label: string; name?: string; at: number };
 type HistoryState = { undo: Entry[]; redo: Entry[] };
-type SavedBuild = {
-  id: string;
-  name: string;
-  className?: string;
-  ascendClassName?: string;
-  level?: number;
-  mainSkill?: string;
-  savedAt: number;
-};
-
-const ago = (t: number) => {
-  const s = Math.max(0, Date.now() / 1000 - t);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(t * 1000).toLocaleDateString();
-};
 
 const typing = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;

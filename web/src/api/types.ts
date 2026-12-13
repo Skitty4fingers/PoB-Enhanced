@@ -5,11 +5,33 @@ export interface BuildInfo {
   level: number;
   levelAutoMode: boolean;
   treeVersion: string;
+  latestTreeVersion?: string;
   pointsUsed: number;
   ascendancyPointsUsed: number;
   mainSocketGroup?: number;
   mainSkill?: string;
 }
+
+/** What a workspace holds, read without starting it. Only `name` when it has no build yet. */
+export interface WorkspaceSummary {
+  name: string;
+  className?: string;
+  ascendClassName?: string;
+  level?: number;
+  buildName?: string;
+  savedAt?: number;
+  latestTreeVersion?: string;
+}
+
+export type SavedBuild = {
+  id: string;
+  name: string;
+  className?: string;
+  ascendClassName?: string;
+  level?: number;
+  mainSkill?: string;
+  savedAt: number;
+};
 
 export interface StatRow {
   stat: string;
@@ -101,6 +123,8 @@ export interface Comparison {
   slot?: string;
   item?: string;
   budget?: BudgetCompare;
+  /** Passives in the change whose stats PoB can't read, so the numbers leave them out. */
+  unread?: UnreadNode[];
 }
 
 /** Spirit and totems for one calculation (PoB reports totem DPS per totem; these count real totems). */
@@ -286,6 +310,35 @@ export interface ItemExplain {
   moved: { key: string; label: string; before: number; after: number; percent: number; pct?: boolean }[];
 }
 
+/** A passive with stat lines PoB can't read. */
+export interface UnreadNode {
+  id: number;
+  name: string;
+  lines: string[];
+}
+
+export interface ConvertedPassive {
+  id: number;
+  name?: string;
+  type: string;
+  ascendancy?: string;
+  newName?: string;
+  before?: string;
+  after?: string;
+}
+
+/** What moving a build to the newest passive tree changed. */
+export interface TreeConversion {
+  from: string;
+  to: string;
+  kept: number;
+  removed: ConvertedPassive[];
+  unlinked: ConvertedPassive[];
+  changed: ConvertedPassive[];
+  jewels: string[];
+  classChanged?: string;
+}
+
 export interface TreeNodeInfo {
   id: number;
   name: string;
@@ -294,6 +347,18 @@ export interface TreeNodeInfo {
   allocated: boolean;
   stats?: string[];
   pathLength?: number;
+  choices?: PassiveChoice[];
+  /** Stat lines PoB can't read. */
+  unread?: string[];
+}
+
+/** One effect of a "choice" passive (Bannerlord, Infernal Covenant...): the node has exactly one picked. */
+export interface PassiveChoice {
+  id: number;
+  name: string;
+  stats: string[];
+  icon?: string;
+  selected?: boolean;
 }
 
 export interface LayoutNode {
@@ -311,6 +376,10 @@ export interface LayoutNode {
   effect?: string;
   er?: number;
   options?: { name: string; icon: string }[];
+  choices?: PassiveChoice[];
+  unread?: string[];
+  /** Only on the tree while `node` has this effect picked (no `effect`: a placeholder shown before any pick). */
+  requires?: { node: number; name?: string; effect?: number; choice?: string };
 }
 
 /** [from, to] for a straight connection, or [from, to, cx, cy, r] for one following an orbit arc. */
@@ -357,6 +426,8 @@ export interface TreeLayout {
   classes?: LayoutClass[];
   ascendancies?: LayoutAscendancy[];
   allocated: number[];
+  /** Picked effect id of each allocated choice passive. */
+  choices?: Record<string, number>;
   attributes?: Record<string, string>;
   jewels?: Record<string, SocketedJewel>;
   className?: string;
@@ -436,6 +507,10 @@ export interface ReferenceCompare {
     extra: RefNode[];
     weaponSetMismatch: number;
     unknown: string[];
+    /** Guide passives nothing links to the start: the file leaves out a passive in between. */
+    disconnected: RefNode[];
+    /** Choice passives whose effect the file doesn't say. */
+    undecided: { id: number; name: string; options: string[] }[];
   };
   skills: ReferenceSkill[];
   items: ReferenceItem[];
@@ -459,6 +534,7 @@ export interface ImpactStep extends ImpactSummary {
   score?: number;
   /** Set when the guide takes this node with weapon set points (1 or 2). */
   weaponSet?: number;
+  unread?: UnreadNode[];
 }
 
 export interface ReferenceImpact {
@@ -482,6 +558,7 @@ export interface AdviceStep extends ImpactSummary {
   inGuide: boolean;
   /** Set when the step spends weapon set points (1 or 2) rather than normal points. */
   weaponSet?: number;
+  unread?: UnreadNode[];
 }
 
 export interface AdviceRefund extends ImpactSummary {
@@ -489,6 +566,7 @@ export interface AdviceRefund extends ImpactSummary {
   node: RefNode;
   reason: string;
   notInGuide: boolean;
+  unread?: UnreadNode[];
 }
 
 export interface AttributeAdvice {
@@ -511,6 +589,8 @@ export interface Advice {
   next?: AdviceStep;
   steps: AdviceStep[];
   refunds: AdviceRefund[];
+  /** Nearby notables PoB can't (fully) measure, closest first. */
+  unmeasured: { target: RefNode; points: number; path: number[]; weaponSet?: number; lines: string[]; dpsPercent: number; ehpPercent: number }[];
   move?: { refund: AdviceRefund; allocate: AdviceStep; netPerPoint: number; reason: string };
   attributes: { totals: Record<string, { value: number; required: number }>; nodes: AttributeAdvice[]; changes: number };
 }
@@ -569,6 +649,46 @@ export interface GearSlot {
   league?: string;
   unsupported?: boolean;
   testBase?: string;
+}
+
+export interface ReforgeOutcome {
+  id: string;
+  type: string;
+  lines: string[];
+  gain: number;
+  tierLevel: number;
+}
+
+/** One modifier of a rare: what it is worth, and what a Forgemark would give on average instead. */
+export interface ReforgeMod {
+  indexes: number[];
+  lines: string[];
+  type?: "Prefix" | "Suffix";
+  tierLevel?: number;
+  worth?: number;
+  requirement?: string;
+  note?: string;
+  marked?: boolean;
+  /** Best-value material for this modifier. */
+  best?: string;
+  options?: { material: string; mark: string; average: number; better: number; outcomes: number; worst: number; best: ReforgeOutcome[] }[];
+  upgrade?: { material: string; id: string; lines: string[]; gain: number };
+}
+
+export interface ReforgeAdvice {
+  slot: string;
+  item: { name: string; rarity: string; baseName: string };
+  blocked?: string;
+  itemLevel?: number;
+  itemLevelAssumed?: boolean;
+  mods?: ReforgeMod[];
+  recommended?: { row: number; lines: string[]; type: string; material: string; mark: string; average: number; better: number; worst: number; worth: number; best: ReforgeOutcome[] }[];
+  /** Average gain of all recommended marks together, and the chance the result beats the item now. */
+  gain?: number;
+  better?: number;
+  bloodvials?: string[];
+  recycle?: { chance: number; baseName: string };
+  prices?: Record<string, string>;
 }
 
 export interface UniqueSuggestion extends Gain {

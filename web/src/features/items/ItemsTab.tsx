@@ -103,7 +103,7 @@ export function ItemsTab() {
   const items = useItems();
   const unequip = useBuildMutation((slot: string) => api.del(`/items/${encodeURIComponent(slot)}`));
   // Show main gear slots even when empty; rune sockets, weapon swap and tree jewels only when filled.
-  const equipped = items.data?.filter((s) => s.item || !(s.jewelNodeId || /Socket|Swap/.test(s.slot))) ?? [];
+  const equipped = items.data?.filter((s) => s.item || !(s.jewelNodeId || /Socket|Swap|Set 3|Coin/.test(s.slot))) ?? [];
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
       <ItemWorkbench />

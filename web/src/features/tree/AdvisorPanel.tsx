@@ -4,6 +4,7 @@ import { api } from "../../api/client";
 import { useBuildMutation } from "../../api/hooks";
 import type { Advice } from "../../api/types";
 import { ErrorText } from "../../components/ErrorText";
+import { UnreadNodes } from "../../components/Unread";
 
 const SHORT: Record<string, string> = { Strength: "Str", Dexterity: "Dex", Intelligence: "Int" };
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -24,6 +25,7 @@ export function AdvisorPanel({
 }) {
   const [open, setOpen] = useState(true);
   const [showAttrs, setShowAttrs] = useState(false);
+  const [showUnmeasured, setShowUnmeasured] = useState(false);
   const allocate = useBuildMutation(({ ids, weaponSet }: { ids: number[]; weaponSet?: number }) =>
     api.post("/tree/allocate", { ids, weapon_set: weaponSet ?? 0 }));
   const refund = useBuildMutation((id: number) => api.post("/tree/deallocate", { ids: [id] }));
@@ -70,6 +72,7 @@ export function AdvisorPanel({
                 <div className="text-xs text-ink-400">
                   {next.points} {next.weaponSet ? `weapon set ${next.weaponSet} ` : ""}pt{next.points === 1 ? "" : "s"} · {pct(next.dpsPercent)} DPS · {pct(next.ehpPercent)} EHP
                 </div>
+                <UnreadNodes nodes={next.unread} />
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <button className="btn btn-primary" disabled={busy} onClick={() => allocate.mutate({ ids: [next.first.id], weaponSet: next.weaponSet })}>Allocate next point</button>
                   {next.points > 1 && <button className="btn" disabled={busy} onClick={() => allocate.mutate({ ids: next.path, weaponSet: next.weaponSet })}>All {next.points}</button>}
@@ -93,6 +96,30 @@ export function AdvisorPanel({
               </div>
             </div>
           )}
+
+          {advice?.unmeasured?.length ? (
+            <div className="flex gap-2">
+              <Dot color="#9ca3af" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs uppercase tracking-wide text-ink-400">Can't be measured</div>
+                <button className="text-left text-xs text-gold hover:underline" aria-expanded={showUnmeasured} onClick={() => setShowUnmeasured((s) => !s)}>
+                  {showUnmeasured ? "Hide" : `${advice.unmeasured.length} nearby passives have stats PoB can't read`}
+                </button>
+                {showUnmeasured && (
+                  <ul className="mt-1 max-h-56 space-y-1.5 overflow-y-auto text-xs">
+                    {advice.unmeasured.map((u) => (
+                      <li key={u.target.id}>
+                        <button className="text-left text-ink-200 hover:underline" onClick={() => onShow(u.target.id)}>
+                          {u.target.name} <span className="text-ink-400">({u.points} pt{u.points === 1 ? "" : "s"})</span>
+                        </button>
+                        <div className="text-ink-400">{u.lines.join("; ")}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {advice && (
             <div className="flex gap-2">

@@ -5,14 +5,16 @@ import { useBuildMutation, useClasses } from "../api/hooks";
 import type { BuildInfo } from "../api/types";
 import { ErrorText } from "./ErrorText";
 import { Modal } from "./Modal";
+import { ReplacesNote } from "./WorkspaceControls";
 
-export function ImportDialog({ onClose }: { onClose: () => void }) {
+export function ImportDialog({ info, onClose }: { info?: BuildInfo; onClose: () => void }) {
   const [source, setSource] = useState("");
   const m = useBuildMutation((s: string) => api.post<BuildInfo>("/build/import", { source: s }));
   return (
     <Modal title="Import build" onClose={onClose}>
       <label className="label">Share code, XML, or a link: pobb.in, pastebin, Maxroll, poe2db, Rentry, a poe.ninja paste or a poe.ninja character page. Links can be re-imported later with Update.</label>
       <textarea className="input mt-1.5 h-40 font-mono text-xs" value={source} onChange={(e) => setSource(e.target.value)} autoFocus />
+      <ReplacesNote info={info} />
       <ErrorText error={m.error} />
       <div className="mt-3 flex justify-end">
         <button className="btn btn-primary" disabled={!source.trim() || m.isPending} onClick={() => m.mutate(source, { onSuccess: onClose })}>
@@ -23,7 +25,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NewBuildDialog({ onClose }: { onClose: () => void }) {
+export function NewBuildDialog({ info, onClose }: { info?: BuildInfo; onClose: () => void }) {
   const { data: classes } = useClasses();
   const [className, setClassName] = useState("");
   const [ascendancy, setAscendancy] = useState("");
@@ -54,7 +56,7 @@ export function NewBuildDialog({ onClose }: { onClose: () => void }) {
           <input type="number" min={1} max={100} className="input mt-1" value={level} onChange={(e) => setLevel(Number(e.target.value))} />
         </label>
       </div>
-      <p className="mt-3 text-xs text-ink-400">This replaces the current build. Export it first if you want to keep it.</p>
+      <ReplacesNote info={info} />
       <ErrorText error={m.error} />
       <div className="mt-3 flex justify-end">
         <button className="btn btn-primary" disabled={m.isPending} onClick={() => m.mutate(undefined, { onSuccess: onClose })}>Create</button>

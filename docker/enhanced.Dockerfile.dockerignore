@@ -12,3 +12,4 @@ src/Builds
 src/TreeData/**/*.png
 src/TreeData/**/*.jpg
 src/TreeData/**/*.zst
+src/TreeData/**/*.webp

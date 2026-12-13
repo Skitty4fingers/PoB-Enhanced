@@ -1,6 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import type { Comparison } from "../api/types";
 import { fmtNum } from "./format";
+import { UnreadNodes } from "./Unread";
 
 export function DeltaTable({ comparison, empty = "No stat changes." }: { comparison?: Comparison; empty?: string }) {
   if (!comparison) return null;
@@ -8,7 +9,7 @@ export function DeltaTable({ comparison, empty = "No stat changes." }: { compari
   const totemsChanged = b?.before.totems !== undefined && b.before.totems !== b.after.totems;
   const dpsChanged = !!b && b.before.totems !== undefined && Math.round(b.effectiveBefore) !== Math.round(b.effectiveAfter);
   const spiritChanged = !!b && b.before.spirit !== b.after.spirit;
-  if (!comparison.changes.length && !b?.warnings.length && !totemsChanged && !spiritChanged) return <p className="text-sm text-ink-400">{empty}</p>;
+  if (!comparison.changes.length && !b?.warnings.length && !totemsChanged && !spiritChanged) return <><p className="text-sm text-ink-400">{empty}</p><UnreadNodes nodes={comparison.unread} /></>;
   const sign = (v: number) => (v > 0 ? "+" : "");
   return (
     <>
@@ -54,6 +55,7 @@ export function DeltaTable({ comparison, empty = "No stat changes." }: { compari
         ))}
       </tbody>
     </table>
+    <UnreadNodes nodes={comparison.unread} />
     </>
   );
 }

@@ -12,13 +12,13 @@ local M = { }
 
 local DEAD = 0.05 -- percent of the metric
 
--- Equipped items with augment sockets (weapon swap excluded).
+-- Equipped items with augment sockets (weapon sets 2 and 3 excluded).
 local function socketedItems(b, only)
 	local res = { }
 	for _, slot in ipairs(b.itemsTab.orderedSlots) do
 		local name = slot.slotName
 		local item = b.itemsTab.items[slot.selItemId]
-		if item and (item.itemSocketCount or 0) > 0 and not name:match("Swap") and (not only or only == name) then
+		if item and (item.itemSocketCount or 0) > 0 and baseWeaponSlotName(name) == name and (not only or only == name) then
 			res[#res + 1] = { slot = name, item = item }
 		end
 	end

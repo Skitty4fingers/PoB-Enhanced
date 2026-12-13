@@ -18,7 +18,7 @@ def test_every_patch_still_applies(tmp_path):
             shutil.copyfile(ROOT / fp.path, target)
     shutil.copytree(ROOT / "patches", tmp_path / "patches")
     files = patches.ensure(tmp_path)
-    expected = {"Modules/CalcOffence.lua", "Classes/CalcsTab.lua", "Classes/TradeQuery.lua"}
+    expected = {"Modules/CalcOffence.lua", "Modules/CalcSetup.lua", "Classes/TradeQuery.lua"}
     assert expected <= files.keys(), "a patch no longer applies: upstream changed or fixed it (see patches/README.md)"
     # src/ is unchanged; the copy differs.
     for rel in expected:

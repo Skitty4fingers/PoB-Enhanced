@@ -5,6 +5,7 @@ local util = require("pobapi.util")
 local session = require("pobapi.session")
 local stats = require("pobapi.api.stats")
 local budget = require("pobapi.api.budget")
+local unread = require("pobapi.unread")
 
 local M = { }
 
@@ -98,6 +99,57 @@ local function resolveAscendancy(spec, ref)
 		name = entry.ascendClass.id or entry.ascendClass.name,
 		ascendClassId = entry.ascendClassId,
 	}
+end
+
+-- Guide passives that no chain of guide passives links to the class start (the file left out a linking passive, or
+-- the guide reaches them with a jewel). PoB can't allocate them as they are.
+local function disconnectedPassives(spec, ref, wanted)
+	local asc = resolveAscendancy(spec, ref)
+	local class = spec.tree.classes[asc and asc.classId or spec.curClassId]
+	local ascClass = class.classes[asc and asc.ascendClassId or spec.curAscendClassId]
+	local queue, seen = { spec.nodes[class.startNodeId], ascClass and spec.nodes[ascClass.startNodeId] or nil }, { }
+	while #queue > 0 do
+		local node = table.remove(queue)
+		for _, other in ipairs(node.linked or { }) do
+			if wanted[other] and not seen[other] then
+				seen[other] = true
+				queue[#queue + 1] = other
+			end
+		end
+	end
+	local res = util.array()
+	for node in pairs(wanted) do
+		if not seen[node] then
+			res[#res + 1] = nodeInfo(node)
+		end
+	end
+	table.sort(res, function(a, c) return a.id < c.id end)
+	return res
+end
+
+-- Choice passives of the guide whose effect the file doesn't say. It only lists passives, so the pick shows when a
+-- passive that depends on it is listed too.
+local function undecidedChoices(spec, wanted)
+	local decided = { }
+	for node in pairs(wanted) do
+		local req = node.variantRequirement
+		if req and req.effectId then
+			decided[req.nodeId] = true
+		end
+	end
+	local res = util.array()
+	for node in pairs(wanted) do
+		local treeNode = spec.tree.nodes[node.id]
+		if treeNode and treeNode.isMultipleChoiceVariant and not decided[node.id] then
+			local options = util.array()
+			for i, option in ipairs(treeNode.options) do
+				options[i] = option.name
+			end
+			res[#res + 1] = { id = node.id, name = treeNode.name, options = options }
+		end
+	end
+	table.sort(res, function(a, c) return a.id < c.id end)
+	return res
 end
 
 local gemByTail
@@ -220,6 +272,9 @@ local function slotFor(inventoryId, x)
 			return slotName
 		end
 	end
+	if inventoryId == "Charm1" then -- 1.0 files
+		return "Charm " .. (x + 1)
+	end
 	if inventoryId == "Trinket1" and x >= 2 and x <= 4 then
 		return "Charm " .. (x - 1)
 	end
@@ -300,6 +355,8 @@ function M.compare(params)
 			extra = extra,
 			weaponSetMismatch = weaponSetMismatch,
 			unknown = unknownPassives,
+			disconnected = disconnectedPassives(spec, ref, wanted),
+			undecided = undecidedChoices(spec, wanted),
 		},
 		skills = skillRows,
 		items = compareItems(b, ref, level),
@@ -427,6 +484,7 @@ function M.impact(params)
 				local row = summarise(calcFunc({ addNodes = set }), #path)
 				row.id, row.name, row.type, row.ascendancy, row.path = node.id, node.dn, node.type, node.ascendancyName, ids
 				row.weaponSet = weaponSets[node] > 0 and weaponSets[node] or nil
+				row.unread = unread.nodes(path)
 				row.score = (row.dpsPercent + row.ehpPercent) / #path
 				steps[#steps + 1] = row
 			end
@@ -443,6 +501,7 @@ function M.impact(params)
 		if node.type == "Notable" or node.type == "Keystone" then
 			local row = summarise(calcFunc({ removeNodes = { [node] = true } }), -1)
 			row.id, row.name, row.type, row.ascendancy = node.id, node.dn, node.type, node.ascendancyName
+			row.unread = unread.nodes({ node })
 			extras[#extras + 1] = row
 		end
 	end
@@ -452,7 +511,8 @@ function M.impact(params)
 end
 
 -- Replace the passive tree with the reference tree (and its ascendancy when it belongs to the current class).
--- Attribute choices on nodes kept are preserved; new attribute nodes take the most common existing choice.
+-- Attribute choices on nodes kept are preserved; new attribute nodes take the most common existing choice. Choice
+-- passives follow the reference's dependent passives, then the pick already in the build, then the first effect.
 function M.apply_tree(params)
 	local ref, level = getReference(params)
 	local b = session.build()
@@ -464,9 +524,11 @@ function M.apply_tree(params)
 	if asc and asc.classId == spec.curClassId then
 		ascendClassId = asc.ascendClassId
 	end
-	local choices, tally = { }, { }
+	local choices, tally, effects = { }, { }, { }
 	for id, node in pairs(spec.hashOverrides or { }) do
-		if node.dn then
+		if node.variantEffectId then
+			effects[id] = node.variantEffectId
+		elseif node.dn then
 			choices[id] = node.dn
 			tally[node.dn] = (tally[node.dn] or 0) + 1
 		end
@@ -496,11 +558,22 @@ function M.apply_tree(params)
 					break
 				end
 			end
+		elseif treeNode and treeNode.isMultipleChoiceVariant and not spec.hashOverrides[id] then
+			spec:SwitchVariantNode(id, effects[id] or treeNode.options[1].effectId)
 		end
 	end
 	spec:BuildAllDependsAndPaths()
 	session.recalc()
-	return require("pobapi.api.tree").get()
+	local res = require("pobapi.api.tree").get()
+	res.skipped = util.array() -- guide passives PoB could not keep: nothing links them to the rest
+	for node in pairs(wanted) do
+		if not spec.allocNodes[node.id] then
+			res.skipped[#res.skipped + 1] = nodeInfo(node)
+		end
+	end
+	table.sort(res.skipped, function(a, c) return a.id < c.id end)
+	res.undecided = undecidedChoices(spec, wanted)
+	return res
 end
 
 -- Shared with advisor.* (leading underscore keeps them off the RPC registry).

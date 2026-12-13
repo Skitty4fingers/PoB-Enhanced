@@ -39,3 +39,12 @@ export function statColor(label: string): string {
   if (/Life/.test(label)) return "text-life";
   return "text-ink-200";
 }
+
+/** Server time (seconds) as "5 min ago". */
+export const ago = (t: number) => {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(t * 1000).toLocaleDateString();
+};

@@ -19,12 +19,12 @@ const go = (hash: string) => { window.location.hash = hash; };
 const TABS: [string, string][] = [
   ["Tree", "tree"], ["Skills", "skills"], ["Items", "items"], ["Config", "config"], ["Upgrades: Build check", "upgrades/health"],
   ["Upgrades: Check item", "upgrades/check"], ["Upgrades: Gear", "upgrades/gear"], ["Upgrades: Jewels", "upgrades/jewels"],
-  ["Upgrades: Sockets", "upgrades/sockets"], ["Upgrades: Gems", "upgrades/gems"], ["Upgrades: Shop", "upgrades/shop"],
+  ["Upgrades: Sockets", "upgrades/sockets"], ["Upgrades: Reforging", "upgrades/reforge"], ["Upgrades: Gems", "upgrades/gems"], ["Upgrades: Shop", "upgrades/shop"],
   ["Guide", "reference"], ["Compare", "compare"], ["AI / MCP", "ai"], ["Help", "help"],
 ];
 
 const COMMANDS: [string, string, string?][] = [
-  ["Import a build", "import"], ["New build", "new"], ["Export build", "export"], ["Saved builds", "builds"],
+  ["Import a build", "import"], ["New build", "new"], ["Export build", "export"], ["Saved builds", "builds"], ["Switch character or workspace", "workspace"],
   ["Undo", "undo", "Ctrl+Z"], ["Redo", "redo", "Ctrl+Y"], ["History", "history"],
 ];
 

@@ -119,16 +119,16 @@ Notes:
 
 ### Passive tree artwork
 
-The web tree draws the game's own PoE2 node icons, frames, class and ascendancy art. These come from the DDS texture
-arrays in `src/TreeData/<version>/`, converted to WebP by `scripts/build_tree_art.py` and committed in `tree-art/`
-(about 22 MB) so a clone or the Docker image needs no conversion step. After a tree data update, regenerate them:
+The web tree draws the game's own PoE2 node icons, frames, class and ascendancy art. These come from the texture sheets
+in `src/TreeData/<version>/` (WebP from 1.0, DDS arrays before), converted by `scripts/build_tree_art.py` and committed in `tree-art/`
+(about 30 MB) so a clone or the Docker image needs no conversion step. After a tree data update, regenerate them:
 
 ```bash
 uv run --no-project --with zstandard --with texture2ddecoder --with pillow python scripts/build_tree_art.py
 ```
 
 Without the artwork the tree falls back to plain circles. Tree links use the official PoE2 planner format
-(`https://pathofexile2.com/game/passive-skill-tree/<code>`, version 7), including weapon-set and attribute choices.
+(`https://pathofexile2.com/game/passive-skill-tree/<code>`, version 7), including weapon-set, attribute and choice passive picks.
 
 ## Workspaces
 
@@ -136,9 +136,11 @@ Several people can use one server without logging in: each workspace is a name i
 undo history, guide, compare build and saved builds.
 
 - Web UI: `http://<host>:8080/w/<name>`. `/` opens the last workspace used in that browser, or asks for a name.
-  The workspace chip in the header copies the link and the MCP URL, and switches to another name.
+  The button next to the logo names the character and workspace you are in. It switches between workspaces opened in
+  that browser (with the character in each), opens saved builds, starts a new workspace, and copies the link and MCP URL.
 - MCP: `http://<host>:8080/w/<name>/mcp` (or `/mcp?w=<name>`). The agent then edits the same build as that page.
-- REST: send `X-PoB-Workspace: <name>` (or `?w=<name>`); `GET /api/workspace` echoes it.
+- REST: send `X-PoB-Workspace: <name>` (or `?w=<name>`); `GET /api/workspace` echoes it and
+  `POST /api/workspaces/summary {names}` returns the character in each named workspace. Nothing lists every workspace.
 - Names are 1-32 lowercase letters, digits and dashes. Plain `/mcp` and requests without a name use `default`, the
   build that was there before workspaces existed.
 
@@ -185,11 +187,11 @@ Setup for ChatGPT (Codex CLI and the ChatGPT app), Gemini (Antigravity, Gemini C
 | Stats | `get_stats`, `get_stat_summary` |
 | Skills | `list_skills`, `add_skill_group`, `set_main_skill`, `set_skill_group_enabled`, `remove_skill_group`, `search_gems` |
 | Items | `list_items`, `list_item_slots`, `compare_item`, `equip_item`, `unequip_item`, `parse_item`, `search_uniques`, `get_unique`, `search_item_bases` |
-| Tree | `get_passive_tree`, `search_passives`, `compare_passives`, `allocate_passives`, `deallocate_passives`, `import_tree_url`, `export_tree_url` |
+| Tree | `get_passive_tree`, `search_passives`, `compare_passives`, `allocate_passives`, `deallocate_passives`, `set_passive_choice`, `convert_tree`, `import_tree_url`, `export_tree_url` |
 | Config | `list_config`, `set_config`, `set_custom_mods` |
 | Guide | `load_reference_build`, `compare_to_reference`, `reference_impact`, `apply_reference_tree` |
 | Advisor | `get_advice`, `set_attribute_nodes` |
-| Upgrades | `gear_advice`, `shopping_advice`, `best_in_shop`, `shop_search`, `gem_advice`, `socket_advice`, `design_rare`, `suggest_unique_jewels`, `set_gem`, `refresh_build` |
+| Upgrades | `gear_advice`, `shopping_advice`, `best_in_shop`, `shop_search`, `gem_advice`, `socket_advice`, `reforge_advice`, `design_rare`, `suggest_unique_jewels`, `set_gem`, `refresh_build` |
 | Budget | `check_item`, `get_budget`, `build_check` |
 | History | `undo`, `redo`, `get_history`, `checkpoint`, `restore_history` |
 | Saved builds | `save_build`, `list_saved_builds`, `open_saved_build`, `delete_saved_build` |
@@ -222,6 +224,11 @@ GET  /api/reference/impact?level=&limit=  full guide tree stats, next steps rank
 POST /api/reference/apply-tree            replace the passive tree with the guide's
 GET  /api/advisor?metric=balanced|dps|ehp next point, point to move, attribute node advice
 POST /api/tree/attributes   {changes}     set +5 Str/Dex/Int on attribute nodes
+POST /api/tree/choice       {id, choice}  pick the effect of a choice passive (e.g. Lessons in War: Mutewind)
+POST /api/tree/convert                    move a build on an older tree to the newest; lists what was lost or changed
+GET  /api/reforge?slot=&metric=&league=   modifiers worth replacing with a Forgemark, odds, material prices
+POST /api/reforge/item {text, slot?, metric}   the same for a pasted item
+POST /api/reforge/apply {slot, changes}   put a reforge outcome on the worn item
 GET  /api/gear/slots | /api/gear/slot?slot=&metric=&league=   item/mod worth, what to look for, trade URL
 GET  /api/gear/uniques?metric=&league=&maxPrice=          uniques ranked per slot, poe.ninja prices
 GET  /api/gear/best-in-shop?metric=&league=&maxPrice=&slots=&buyNow=   real trade listings that are upgrades

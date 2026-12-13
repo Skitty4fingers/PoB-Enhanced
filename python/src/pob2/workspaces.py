@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import html
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ import time
 from collections.abc import Iterator
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Any
 
 from pob2.art import ArtStore
 from pob2.service import PoBService
@@ -64,6 +66,7 @@ class WorkspaceRegistry:
         self.max_workers = max(1, int(max_workers or _env_number("POB2_MAX_WORKERS", 4)))
         self.idle_seconds = 60 * (idle_minutes if idle_minutes is not None else _env_number("POB2_IDLE_MINUTES", 20))
         self._services: dict[str, PoBService] = {}
+        self._ready: dict[str, threading.Event] = {}  # set once the workspace's saved build is back
         self._art: ArtStore | None = None  # item icons aren't per person: one store at the data root
         self._last_used: dict[str, float] = {}
         self._lock = threading.RLock()
@@ -81,10 +84,12 @@ class WorkspaceRegistry:
             fresh = service is None
             if fresh:
                 service = self._services[name] = PoBService(store=BuildStore(self.root_for(name)))
+                self._ready[name] = threading.Event()
                 if self._art is None:
                     self._art = ArtStore(self.root / "art.json")
                 service.art = self._art
                 service.before_start = functools.partial(self._make_room, name)
+            ready = self._ready.get(name)
         self._start_reaper()
         if fresh:
             try:
@@ -92,10 +97,33 @@ class WorkspaceRegistry:
                     log.info("Workspace %s: restored its build", name)
             except Exception:  # noqa: BLE001 - a bad saved state must not stop the server
                 log.exception("Workspace %s: could not restore the saved build", name)
+            finally:
+                ready.set()
+        elif ready is not None:
+            # A page sends several requests at once: the others must not see an empty build meanwhile.
+            ready.wait(timeout=120)
         return service
 
     def current(self) -> PoBService:
         return self.get(current_workspace.get())
+
+    def summary(self, name: str) -> dict[str, Any]:
+        """The character in a workspace, read from its saved build: nothing is started or created."""
+        name = normalize(name)
+        state = BuildStore(self.root_for(name)).load_current()
+        build = re.search(r"<Build\b[^>]*>", state["xml"]) if state else None
+        if not build:
+            return {"name": name}
+        attrs = {k: html.unescape(v) for k, v in re.findall(r'(\w+)="([^"]*)"', build[0])}
+        ascendancy = attrs.get("ascendClassName")
+        return {
+            "name": name,
+            "className": attrs.get("className"),
+            "ascendClassName": ascendancy if ascendancy not in (None, "", "None", "nil") else None,
+            "level": int(attrs["level"]) if attrs.get("level", "").isdigit() else None,
+            "buildName": state.get("name"),
+            "savedAt": state.get("savedAt"),
+        }
 
     def names(self) -> list[str]:
         with self._lock:

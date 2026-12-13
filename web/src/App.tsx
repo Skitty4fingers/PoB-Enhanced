@@ -6,6 +6,7 @@ import { Header } from "./components/Header";
 import { BudgetCard } from "./components/BudgetCard";
 import { CommandPalette } from "./components/CommandPalette";
 import { StatPanel } from "./components/StatPanel";
+import { TreeVersionBanner } from "./components/TreeVersionBanner";
 import { AscendancyBackdrop } from "./components/ThemeControls";
 import { AiTab } from "./features/ai/AiTab";
 import { CompareTab } from "./features/compare/CompareTab";
@@ -52,6 +53,7 @@ export default function App() {
     <div className="flex h-full flex-col">
       <AscendancyBackdrop info={overview.data?.info} />
       <Header info={overview.data?.info} revision={revision} />
+      <TreeVersionBanner info={overview.data?.info} />
       <WelcomeBanner />
       <CommandPalette />
       {overview.error ? <div className="p-4"><ErrorText error={overview.error} /></div> : null}

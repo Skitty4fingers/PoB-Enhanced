@@ -8,7 +8,7 @@ import { ExportDialog, ImportDialog, NewBuildDialog } from "./BuildDialogs";
 import { BuildsButton, HistoryControls } from "./HistoryControls";
 import { LevelEditor } from "./LevelEditor";
 import { ThemePicker } from "./ThemeControls";
-import { WorkspaceChip } from "./WorkspaceControls";
+import { WorkspaceSwitcher } from "./WorkspaceControls";
 
 type Dialog = "import" | "export" | "new" | null;
 
@@ -98,21 +98,17 @@ export function Header({ info, revision }: { info?: BuildInfo; revision?: number
         <div className="h-6 w-6 rounded-full border-[5px] border-gold bg-ink-950" />
         <span className="font-semibold tracking-wide text-gold-soft">PoB2 Enhanced</span>
         <VersionBadge />
-        <WorkspaceChip />
       </div>
+      <WorkspaceSwitcher info={info} />
       {info && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className="text-ink-200">
-            {info.ascendClassName ?? info.className}
-            {info.ascendClassName && <span className="text-ink-400"> ({info.className})</span>}
-          </span>
           <LevelEditor level={info.level} />
           <span className="text-ink-400">Passives <span className="text-ink-200">{info.pointsUsed}</span></span>
           <span className="text-ink-400">Ascendancy <span className="text-ink-200">{info.ascendancyPointsUsed}</span></span>
           {info.mainSkill && <span className="text-ink-400">Main <span className="text-gold-soft">{info.mainSkill}</span></span>}
         </div>
       )}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <span className="hidden items-center gap-1 text-xs text-ink-400 sm:flex" title="The UI refreshes when the build changes (including changes made by an AI agent over MCP)">
           <Radio size={12} className="text-good" /> live · rev {revision ?? "–"}
         </span>
@@ -128,9 +124,9 @@ export function Header({ info, revision }: { info?: BuildInfo; revision?: number
         <ThemePicker />
         <button className="btn btn-ghost" onClick={() => { window.location.hash = "help"; }} title="Help guide" aria-label="Help guide"><CircleHelp size={16} /></button>
       </div>
-      {dialog === "import" && <ImportDialog onClose={close} />}
+      {dialog === "import" && <ImportDialog info={info} onClose={close} />}
       {dialog === "export" && <ExportDialog onClose={close} />}
-      {dialog === "new" && <NewBuildDialog onClose={close} />}
+      {dialog === "new" && <NewBuildDialog info={info} onClose={close} />}
     </header>
   );
 }

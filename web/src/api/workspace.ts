@@ -38,7 +38,12 @@ export function recentWorkspaces(): string[] {
 
 function remember(name: string) {
   write(LAST_KEY, name);
-  write(RECENT_KEY, JSON.stringify([name, ...recentWorkspaces().filter((n) => n !== name)].slice(0, 8)));
+  write(RECENT_KEY, JSON.stringify([name, ...recentWorkspaces().filter((n) => n !== name)].slice(0, 12)));
+}
+
+/** Drop a workspace from this browser's list; nothing on the server changes. */
+export function forgetWorkspace(name: string) {
+  write(RECENT_KEY, JSON.stringify(recentWorkspaces().filter((n) => n !== name)));
 }
 
 /** The workspace in the URL. At "/" it picks the last one used here (and puts it in the URL), or null to ask. */

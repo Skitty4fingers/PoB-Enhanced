@@ -31,7 +31,7 @@ def index() -> dict[str, object]:
     return {
         "game": "Path of Exile 2",
         "topics": topics,
-        "note": "Written against PoE2 0.5.5. Numbers PoB calculates beat these files; these cover what PoB doesn't.",
+        "note": "Updated for PoE2 1.0 (files 09-12 still count 0.5 builds). Numbers PoB calculates beat these files.",
         "toolNames": _tool_names(),
     }
 

@@ -1,8 +1,12 @@
 """poe.ninja (PoE2) prices and characters, and pathofexile.com trade-site search links.
 
-poe.ninja endpoints used (all public, JSON):
-  /poe2/api/data/index-state                          leagues and build snapshot versions
-  /poe2/api/economy/stash/current/item/overview       unique prices (primaryValue is in divine orbs)
+poe.ninja's public API (https://poe.ninja/docs/api) covers the economy only:
+  /poe2/api/economy/leagues                           active leagues, current challenge league first
+  /poe2/api/economy/stash/current/item/overview       unique prices, in the league's primary currency (core.primary)
+  /poe2/api/economy/exchange/current/overview         currency prices (only the Forgemarks category is used)
+
+Character links use endpoints poe.ninja calls internal ("not available for third-party use", may break at any time):
+  /poe2/api/data/index-state                          build snapshot versions
   /poe2/api/builds/{version}/character                a ladder character's Path of Building export
   /poe2/api/profile/characters/{acc}/{league}/{name}/model/{n}   a profile character's export (n: cache-buster)
 """
@@ -20,14 +24,14 @@ import httpx
 
 NINJA = "https://poe.ninja"
 TRADE = "https://www.pathofexile.com/trade2/search/poe2"
-HEADERS = {"User-Agent": "PoB-Enhanced (+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)"}
+HEADERS = {"User-Agent": "PoB-Enhanced (+https://github.com/Skitty4fingers/PoB-Enhanced)"}
 UNIQUE_TYPES = ("UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueJewels", "UniqueFlasks", "UniqueCharms")
 # Ladder page: /poe2/builds/<league>/character/<account>/<name>
 # Profile page: /poe2/profile/<account>/<league>/character/<name>
 CHARACTER_URL = re.compile(r"^https?://poe\.ninja/poe2/builds/([\w-]+)/character/([^/?#]+)/([^/?#]+)")
 PROFILE_URL = re.compile(r"^https?://poe\.ninja/poe2/profile/([^/?#]+)/([\w-]+)/character/([^/?#]+)")
 
-_cache: dict[str, tuple[float, Any]] = {}
+_cache: dict[str, tuple[float, Any, str | None]] = {}  # key -> (fetched at, data, ETag)
 _lock = threading.Lock()
 
 
@@ -37,11 +41,17 @@ def _get_json(url: str, ttl: float, params: dict[str, str] | None = None, timeou
         hit = _cache.get(key)
         if hit and time.monotonic() - hit[0] < ttl:
             return hit[1]
-    resp = httpx.get(url, params=params, headers=HEADERS, timeout=timeout, follow_redirects=True)
-    resp.raise_for_status()
-    data = resp.json()
+    etag = hit[2] if hit else None
+    headers = {**HEADERS, "If-None-Match": etag} if etag else HEADERS
+    resp = httpx.get(url, params=params, headers=headers, timeout=timeout, follow_redirects=True)
+    if hit and resp.status_code == 304:
+        data = hit[1]
+    else:
+        resp.raise_for_status()
+        data = resp.json()
+        etag = resp.headers.get("ETag")
     with _lock:
-        _cache[key] = (time.monotonic(), data)
+        _cache[key] = (time.monotonic(), data, etag)
     return data
 
 
@@ -50,11 +60,20 @@ def index_state() -> dict[str, Any]:
 
 
 def leagues() -> list[dict[str, Any]]:
-    """Trade/economy leagues, current challenge leagues first."""
+    """Trade/economy leagues, current challenge leagues first. `name` is the id the trade site and prices use."""
     return [
-        {"name": lg["name"], "url": lg["url"], "hardcore": lg.get("hardcore", False)}
-        for lg in index_state().get("economyLeagues", [])
+        {
+            "name": lg["id"],
+            "url": _slug(lg["id"]),
+            "hardcore": lg["id"] == "Hardcore" or lg["id"].startswith("HC "),
+        }
+        for lg in _get_json(f"{NINJA}/poe2/api/economy/leagues", ttl=600)
     ]
+
+
+def _slug(league: str) -> str:
+    """League name as poe.ninja writes it in page URLs ("Forbidden Rites" -> "forbiddenrites")."""
+    return re.sub(r"[^a-z0-9]", "", league.lower())
 
 
 def default_league() -> str | None:
@@ -65,11 +84,21 @@ def default_league() -> str | None:
 
 
 def league_from_slug(slug: str) -> str | None:
-    state = index_state()
-    for lg in state.get("economyLeagues", []) + state.get("buildLeagues", []) + state.get("snapshotVersions", []):
-        if lg.get("url") == slug:
-            return lg.get("name")
-    return None
+    return next((lg["name"] for lg in leagues() if lg["url"] == slug), None)
+
+
+def _per_divine(core: dict[str, Any]) -> tuple[float | None, dict[str, float]]:
+    """(divine orbs per primary-currency unit, {"exalted": n, "chaos": n} per divine) from an overview's `core`.
+
+    Prices are quoted in the league's primary currency: divine orbs in most leagues, but not guaranteed."""
+    rates = dict(core.get("rates") or {})
+    primary = core.get("primary") or "divine"
+    if primary == "divine":
+        return 1.0, rates
+    divine = rates.pop("divine", None)  # divine orbs one primary unit buys
+    if not divine:
+        return None, {}
+    return divine, {primary: 1 / divine, **{cur: rate / divine for cur, rate in rates.items()}}
 
 
 def unique_prices(league: str) -> dict[str, Any]:
@@ -85,13 +114,16 @@ def unique_prices(league: str) -> dict[str, Any]:
             )
         except httpx.HTTPError:
             continue
-        rates = (data.get("core") or {}).get("rates") or rates
+        to_divine, kind_rates = _per_divine(data.get("core") or {})
+        rates = kind_rates or rates
+        if to_divine is None:
+            continue
         for line in data.get("lines") or []:
             name = line.get("name")
             if not name or line.get("primaryValue") is None:
                 continue
             entry = {
-                "divine": line["primaryValue"],
+                "divine": line["primaryValue"] * to_divine,
                 "listings": line.get("listingCount"),
                 "baseType": line.get("baseType"),
             }
@@ -99,6 +131,27 @@ def unique_prices(league: str) -> dict[str, Any]:
             if name not in items or entry["divine"] < items[name]["divine"]:
                 items[name] = entry
     return {"rates": rates, "items": items}
+
+
+def forgemark_prices(league: str) -> dict[str, str]:
+    """{material name: "0.44 div"} for the reforging materials; empty when poe.ninja has no prices for the league."""
+    try:
+        data = _get_json(
+            f"{NINJA}/poe2/api/economy/exchange/current/overview",
+            ttl=1800,
+            params={"league": league, "type": "Forgemarks"},
+        )
+    except (httpx.HTTPError, ValueError):
+        return {}
+    to_divine, rates = _per_divine(data.get("core") or {})
+    if to_divine is None:
+        return {}
+    names = {item.get("id"): item.get("name") for item in data.get("items") or []}
+    return {
+        names[line["id"]]: format_price(line["primaryValue"] * to_divine, rates)
+        for line in data.get("lines") or []
+        if names.get(line.get("id")) and line.get("primaryValue") is not None
+    }
 
 
 def unique_icons(league: str) -> list[dict[str, Any]]:

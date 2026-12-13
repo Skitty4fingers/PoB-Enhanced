@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Gem, HeartPulse, Link2, ListOrdered, Lock, ShoppingCart, Shirt, Sparkles } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Gem, Hammer, HeartPulse, Link2, ListOrdered, Lock, ShoppingCart, Shirt, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, qs } from "../../api/client";
 import { useBuildMutation } from "../../api/hooks";
@@ -11,10 +11,11 @@ import { Modal } from "../../components/Modal";
 import { DesignerButton } from "./DesignerDialog";
 import { BestInShop, TradeSearchButton } from "./ShopSearch";
 import { HealthSection } from "./HealthSection";
+import { ReforgeSection } from "./ReforgeSection";
 
 type Metric = "balanced" | "dps" | "ehp";
-type Section = "health" | "check" | "gear" | "jewels" | "sockets" | "gems" | "shop";
-const SECTIONS: Section[] = ["health", "check", "gear", "jewels", "sockets", "gems", "shop"];
+type Section = "health" | "check" | "gear" | "jewels" | "sockets" | "reforge" | "gems" | "shop";
+const SECTIONS: Section[] = ["health", "check", "gear", "jewels", "sockets", "reforge", "gems", "shop"];
 
 /** The section named in the URL (#upgrades/sockets), if any. */
 function sectionFromHash(): Section | null {
@@ -633,6 +634,7 @@ export function UpgradesTab() {
     { id: "gear", label: "Gear", icon: <Shirt size={14} /> },
     { id: "jewels", label: "Jewels", icon: <Sparkles size={14} /> },
     { id: "sockets", label: "Sockets", icon: <CircleDot size={14} /> },
+    { id: "reforge", label: "Reforging", icon: <Hammer size={14} /> },
     { id: "gems", label: "Gems", icon: <Gem size={14} /> },
     { id: "shop", label: "Shop", icon: <ShoppingCart size={14} /> },
   ];
@@ -669,6 +671,7 @@ export function UpgradesTab() {
       {section === "gear" && <GearSection jewels={false} metric={metric} league={activeLeague} uniques={uniques.data} />}
       {section === "jewels" && <GearSection jewels metric={metric} league={activeLeague} uniques={uniques.data} />}
       {section === "sockets" && <SocketsSection metric={metric} />}
+      {section === "reforge" && <ReforgeSection metric={metric} league={activeLeague} />}
       {section === "gems" && <GemsSection metric={metric} />}
       {section === "shop" && <ShopSection uniques={uniques.data} loading={uniques.isLoading} error={uniques.error} budget={budget} setBudget={setBudget} metric={metric} league={activeLeague} />}
     </div>

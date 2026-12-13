@@ -3,6 +3,7 @@
 local util = require("pobapi.util")
 local session = require("pobapi.session")
 local reference = require("pobapi.api.reference")
+local unread = require("pobapi.unread")
 
 local M = { }
 
@@ -150,7 +151,7 @@ function M.plan(params)
 		end
 	end
 
-	local steps = util.array()
+	local steps, unmeasured = util.array(), util.array()
 	for _, cand in ipairs(candidates) do
 		local set, ids = { }, util.array()
 		for _, node in ipairs(cand.path) do
@@ -164,11 +165,22 @@ function M.plan(params)
 		r.first = nodeRef(cand.path[1])
 		r.inGuide = guide ~= nil
 		r.weaponSet = (cand.weaponSet or 0) > 0 and cand.weaponSet or nil
+		r.unread = unread.nodes(cand.path)
 		if guide or r.score >= MIN_GAIN then
 			steps[#steps + 1] = r
 		end
+		local lines = unread.lines(cand.target)
+		if lines then
+			unmeasured[#unmeasured + 1] = { target = r.target, points = r.points, path = ids, weaponSet = r.weaponSet,
+				lines = lines, dpsPercent = r.dpsPercent, ehpPercent = r.ehpPercent }
+		end
 	end
 	table.sort(steps, function(a, c) return a.perPoint > c.perPoint end)
+	-- Nearby notables whose value PoB can't (fully) measure, closest first: the ranking above undersells them.
+	table.sort(unmeasured, function(a, c)
+		if a.points ~= c.points then return a.points < c.points end
+		return a.target.id < c.target.id
+	end)
 
 	-- Points to move: allocated tips (refunding them disconnects nothing), cheapest first.
 	local refunds = util.array()
@@ -181,17 +193,27 @@ function M.plan(params)
 			r.weaponSet = (node.allocMode or 0) > 0 and node.allocMode or nil
 			r.reason = (guide and ((node.dn or "This node") .. " isn't in the guide; ") or ((node.dn or "This node") .. ": "))
 				.. refundEffect(r) .. "."
+			r.unread = unread.nodes({ node })
+			if r.unread then
+				r.reason = r.reason .. " PoB can't read all of its stats, so it may be worth more than that."
+			end
 			refunds[#refunds + 1] = r
 		end
 	end
-	table.sort(refunds, function(a, c) return a.score > c.score end)
+	-- Without a guide to say otherwise, a point PoB can't judge is never the first one to give up.
+	table.sort(refunds, function(a, c)
+		if not guide and (a.unread ~= nil) ~= (c.unread ~= nil) then
+			return not a.unread
+		end
+		return a.score > c.score
+	end)
 
 	local nextStep = steps[1]
 	local move
 	-- Weapon set points are a separate pool, so only move a point within the same pool.
 	local refund
 	for _, r in ipairs(refunds) do
-		if nextStep and r.weaponSet == nextStep.weaponSet then
+		if nextStep and r.weaponSet == nextStep.weaponSet and (guide or not r.unread) then
 			refund = r
 			break
 		end
@@ -212,6 +234,7 @@ function M.plan(params)
 	end
 	while #steps > limit do table.remove(steps) end
 	while #refunds > limit do table.remove(refunds) end
+	while #unmeasured > limit do table.remove(unmeasured) end
 
 	return {
 		mode = guide and "guide" or "free",
@@ -221,6 +244,7 @@ function M.plan(params)
 		next = nextStep,
 		steps = steps,
 		refunds = refunds,
+		unmeasured = unmeasured,
 		move = move,
 		attributes = M._attributes(spec, calcFunc, baseOutput, measure),
 	}

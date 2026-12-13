@@ -1,6 +1,7 @@
 """Workspaces: one live build per name (pob2.workspaces)."""
 
 import asyncio
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -110,3 +111,40 @@ def test_heavy_worker_is_restarted(monkeypatch):
         assert svc.info()["level"] == 33
     finally:
         svc.engine.stop()
+
+
+def test_summaries_read_saved_builds_without_starting_them(tmp_path, monkeypatch):
+    reg = workspaces.WorkspaceRegistry(tmp_path)
+    xml = '<PathOfBuilding2><Build level="62" className="Warrior" ascendClassName="Smith of Kitava"/></PathOfBuilding2>'
+    workspaces.BuildStore(reg.root_for("bob")).save_current({"xml": xml, "name": "Bob"})
+    bob = reg.summary("Bob")
+    assert (bob["className"], bob["ascendClassName"], bob["level"]) == ("Warrior", "Smith of Kitava", 62)
+    assert reg.summary("nobody") == {"name": "nobody"}
+    assert reg.names() == [] and not reg.root_for("nobody").exists()
+    with pytest.raises(ValueError):
+        reg.summary("../evil")
+
+
+def test_requests_wait_for_the_saved_build(tmp_path, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    restored = []
+
+    def restore(self):
+        started.set()
+        release.wait(5)
+        restored.append(True)
+
+    monkeypatch.setattr(workspaces.PoBService, "restore_saved_state", restore)
+    reg = workspaces.WorkspaceRegistry(tmp_path, idle_minutes=0)
+    first = threading.Thread(target=reg.get, args=("bob",))
+    first.start()
+    assert started.wait(5)
+    seen = []
+    second = threading.Thread(target=lambda: seen.append((reg.get("bob"), list(restored))))
+    second.start()
+    second.join(0.2)
+    assert second.is_alive()  # still waiting for the build
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert seen[0][1] == [True]

@@ -16,12 +16,12 @@ export const THEMES: { id: ThemeId; label: string; swatch: string }[] = [
 
 /** Accent per class/ascendancy: the dominant hue of its tree background art, evened out to one brightness. */
 export const ASCENDANCY_ACCENTS: Record<string, string> = {
-  "Abyssal Lich": "#c0e065", "Acolyte of Chayula": "#e0659a", Amazon: "#e09b65", "Blood Mage": "#e0c265",
+  "Abyssal Lich": "#c0e065", "Acolyte of Chayula": "#e0659a", Amazon: "#e09b65", Assassin: "#659ce0", "Blood Mage": "#e0c265",
   Chronomancer: "#7365e0", Deadeye: "#6588e0", "Disciple of Varashta": "#e08365", Druid: "#e0ac65",
-  Duelist: "#e0be65", "Gemling Legionnaire": "#e09965", Huntress: "#65ace0", Infernalist: "#e07265",
-  Invoker: "#e08365", Lich: "#6582e0", Marauder: "#e0be65", "Martial Artist": "#659be0", Mercenary: "#e08465",
+  Duelist: "#e09865", "Gemling Legionnaire": "#e09965", Huntress: "#65ace0", Infernalist: "#e07265",
+  Infiltrator: "#e09d65", Invoker: "#e08365", Knight: "#e09965", Lich: "#6582e0", Marauder: "#e0be65", "Martial Artist": "#659be0", "Master at Arms": "#e09d65", Mercenary: "#e08465",
   Monk: "#6583e0", Oracle: "#e06573", Pathfinder: "#6599e0", Ranger: "#bee065", Ritualist: "#6596e0",
-  Shadow: "#e0be65", Shaman: "#e06f65", "Smith of Kitava": "#e0656d", Sorceress: "#e06d65", "Spirit Walker": "#d665e0",
+  Shadow: "#65bbe0", Shaman: "#e06f65", "Smith of Kitava": "#e0656d", Sorceress: "#e06d65", "Spirit Walker": "#d665e0",
   Stormweaver: "#8465e0", Tactician: "#e09c65", Templar: "#e0be65", Titan: "#e09465", Warbringer: "#e08365",
   Warrior: "#e07265", Witch: "#8365e0", Witchhunter: "#65c3e0",
 };

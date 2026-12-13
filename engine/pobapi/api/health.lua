@@ -53,8 +53,15 @@ function M.check()
 	end
 
 	-- Passive and ascendancy points.
-	local used, ascUsed, _, _, ws1, ws2 = b.spec:CountAllocNodes()
-	local normal = used - math.min(ws1 or 0, ws2 or 0)
+	if b.spec.treeVersion ~= latestTreeVersion then
+		add("high", "passive tree", ("The build is on the %s passive tree; the game uses %s"):format(
+			b.spec.treeVersion:gsub("_", "."), (latestTreeVersion:gsub("_", "."))),
+			"Convert it on the Tree tab (you can undo it)", "tree")
+	end
+	-- A weapon set point is spent once for a node in every set, so only the most used set costs points (as PoB counts).
+	local used, ascUsed, _, _, ws1, ws2, ws3 = b.spec:CountAllocNodes()
+	ws1, ws2, ws3 = ws1 or 0, ws2 or 0, ws3 or 0
+	local normal = used - (ws1 + ws2 + ws3 - math.max(ws1, ws2, ws3))
 	local available = pointsAvailable(b, level, out.ExtraPoints)
 	if normal < available then
 		local unspent = available - normal

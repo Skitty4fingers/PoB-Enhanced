@@ -21,8 +21,28 @@ end
 local ATTRIBUTE_OPTION_IDS = { Strength = 26297, Dexterity = 14927, Intelligence = 57022 }
 
 local function overrideId(spec, id, node)
-	if spec.hashOverrides and spec.hashOverrides[id] and node.isAttribute then
+	local override = spec.hashOverrides and spec.hashOverrides[id]
+	if override and node.isAttribute then
 		return ATTRIBUTE_OPTION_IDS[node.dn]
+	elseif override and node.isMultipleChoiceVariant then
+		return override.variantEffectId
+	end
+end
+
+-- GGG counts unreleased ascendancies too (Pathfinder is "Ranger3": id 3 in a link), PoB only the released ones
+-- (Pathfinder is its second). The internal id carries GGG's number; "Witch3b" style variants keep PoB's position.
+local function ascendancyLinkId(ascendClassId, ascendClass)
+	return tonumber(ascendClass and ascendClass.internalId and ascendClass.internalId:match("^%a+(%d+)$")) or ascendClassId
+end
+
+local function ascendancyFromLink(class, linkId)
+	if linkId == 0 then
+		return 0
+	end
+	for id, ascendClass in pairs(class.classes) do
+		if id ~= 0 and ascendancyLinkId(id, ascendClass) == linkId then
+			return id
+		end
 	end
 end
 
@@ -80,7 +100,12 @@ function M.encode(spec)
 	end
 	table.sort(ids)
 	ids = connectedOrder(spec, ids)
-	local parts = { string.char(0, 0, 0, VERSION, spec.curClassId or 0, spec.curAscendClassId or 0), u16(#ids) }
+	local class = spec.tree.classes[spec.curClassId]
+	local ascendId = spec.curAscendClassId or 0
+	if class and ascendId ~= 0 then
+		ascendId = ascendancyLinkId(ascendId, class.classes[ascendId])
+	end
+	local parts = { string.char(0, 0, 0, VERSION, spec.curClassId or 0, ascendId), u16(#ids) }
 	for _, id in ipairs(ids) do
 		local node = spec.allocNodes[id]
 		local allocType = BASE
@@ -161,13 +186,18 @@ function M.decode(spec, url)
 	if not tree.classes[classId] then
 		return "bad class id " .. classId
 	end
-	if ascendClassId ~= 0 and not tree.classes[classId].classes[ascendClassId] then
-		return "bad ascendancy id " .. ascendClassId
+	local linkAscendId = ascendClassId
+	ascendClassId = ascendancyFromLink(tree.classes[classId], linkAscendId)
+	if not ascendClassId then
+		return "bad ascendancy id " .. linkAscendId
 	end
 	spec:ImportFromNodeList(nil, classId, ascendClassId, 0, hashes, weaponSets, { }, { }, latestTreeVersion)
 	for id, optionId in pairs(overrides) do
 		local treeNode = spec.tree.nodes[id]
-		for index, option in ipairs(treeNode and treeNode.options or { }) do
+		if treeNode and treeNode.isMultipleChoiceVariant then
+			spec:SwitchVariantNode(id, optionId)
+		end
+		for index, option in ipairs(treeNode and treeNode.isAttribute and treeNode.options or { }) do
 			if ATTRIBUTE_OPTION_IDS[option.dn or option.name] == optionId then
 				spec:SwitchAttributeNode(id, index)
 				if spec.nodes[id] then

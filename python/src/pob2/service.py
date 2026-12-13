@@ -38,6 +38,9 @@ MUTATING = {
     "config.set",
     "reference.apply_tree",
     "tree.set_attributes",
+    "tree.set_choice",
+    "tree.convert",
+    "reforge.apply",
     "skills.set_gem",
 }
 
@@ -81,6 +84,9 @@ LABELS = {
     "tree.reset": "Reset tree",
     "tree.import_url": "Import tree",
     "tree.set_attributes": "Change attribute nodes",
+    "tree.set_choice": "Change passive choice",
+    "tree.convert": "Convert passive tree",
+    "reforge.apply": "Try reforge outcome",
     "config.set": "Change config",
     "config.custom_mods": "Change custom mods",
     "reference.apply_tree": "Apply guide tree",
@@ -629,6 +635,10 @@ class PoBService:
         """Choose +5 Strength/Dexterity/Intelligence on attribute nodes: [{"id": 123, "attribute": "Strength"}]."""
         return self.call("tree.set_attributes", changes=changes)
 
+    def set_passive_choice(self, node_id: int, choice: int | str) -> dict[str, Any]:
+        """Pick the effect of an allocated choice passive (Bannerlord, Infernal Covenant...) by effect id or name."""
+        return self.call("tree.set_choice", id=node_id, choice=choice)
+
     # -- spirit / totem budget -------------------------------------------------------------------------
 
     def budget(self) -> dict[str, Any]:
@@ -930,6 +940,28 @@ class PoBService:
             result["tradeUrl"] = market.trade_url(league, result["tradeQuery"])
         return result
 
+    def reforge_advice(
+        self, slot: str | None, metric: str = "balanced", text: str | None = None, league: str | None = None
+    ) -> dict[str, Any]:
+        """Which modifiers of a slot's rare (or a pasted one) to replace with a Forgemark, and which material to use."""
+        result = dict(
+            self._memoised(
+                ("reforge.advise", slot, metric, text),
+                lambda: self.call("reforge.advise", slot=slot, metric=metric, text=text),
+            )
+        )
+        league = self.league(league)
+        prices = market.forgemark_prices(league) if league else {}
+        result["prices"] = prices
+        return result
+
+    def reforge_overview(self, metric: str = "balanced", league: str | None = None) -> list[dict[str, Any]]:
+        """Every worn item that can be reforged, biggest average gain first; blocked ones last with the reason."""
+        rows = []
+        for entry in self._memoised(("reforge.slots",), lambda: self.call("reforge.slots")):
+            rows.append(entry if entry.get("blocked") else self.reforge_advice(entry["slot"], metric, None, league))
+        return sorted(rows, key=lambda r: (bool(r.get("blocked")), -(r.get("gain") or 0)))
+
     def build_check(self) -> dict[str, Any]:
         """Build health check: problems worst first, each with a fix and the tab that has it."""
         return self._memoised(("health.check",), lambda: self.call("health.check"))
@@ -975,6 +1007,13 @@ class PoBService:
         allocated = [n["id"] for n in tree["nodes"]]
         # Chosen +5 attribute on allocated attribute nodes (Strength/Dexterity/Intelligence).
         attributes = {str(n["id"]): n["name"] for n in tree["nodes"] if n.get("isAttribute")}
+        # Picked effect of allocated choice passives (effect id).
+        choices = {
+            str(n["id"]): option["id"]
+            for n in tree["nodes"]
+            for option in n.get("choices") or []
+            if option.get("selected")
+        }
         jewels = {
             str(i["jewelNodeId"]): {
                 k: i["item"].get(k) for k in ("name", "title", "baseName", "rarity", "mods") if i["item"].get(k)
@@ -987,6 +1026,7 @@ class PoBService:
             "allocated": allocated,
             "jewels": jewels,
             "attributes": attributes,
+            "choices": choices,
             "className": tree.get("className"),
             "ascendClassName": tree.get("ascendClassName"),
         }

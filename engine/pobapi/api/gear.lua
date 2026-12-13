@@ -50,17 +50,15 @@ local STANDARD = {
 	["Weapon 1"] = "", ["Weapon 2"] = "", Helmet = "Helmet", ["Body Armour"] = "Body Armour", Gloves = "Gloves",
 	Boots = "Boots", Amulet = "Amulet", ["Ring 1"] = "Ring", ["Ring 2"] = "Ring", Belt = "Belt",
 }
-local TWO_HANDED = { Staff = true, Bow = true, Crossbow = true, ["Two Hand Sword"] = true, ["Two Hand Axe"] = true,
-	["Two Hand Mace"] = true, ["Fishing Rod"] = true }
 
 -- Highest-level base of a type, used to evaluate an empty slot.
 local function bestBase(baseType)
 	local best, bestLevel
-	for name, base in pairs(data.itemBases) do
+	for _, base in pairs(data.itemBases) do -- keyed by metadata id since 1.0
 		if base.type == baseType and not base.hidden then
 			local level = base.req and base.req.level or 0
-			if not best or level > bestLevel then
-				best, bestLevel = name, level
+			if not best or level > bestLevel or (level == bestLevel and base.name < best) then
+				best, bestLevel = base.name, level
 			end
 		end
 	end
@@ -72,7 +70,7 @@ local function emptySlotBase(b, name)
 	if name == "Weapon 2" then
 		local main = b.itemsTab.items[b.itemsTab.slots["Weapon 1"].selItemId]
 		local t = main and main.base and main.base.type
-		if t and TWO_HANDED[t] and t ~= "Bow" then
+		if t and main.base.tags and main.base.tags.twohand and t ~= "Bow" then
 			return nil
 		end
 		return bestBase(t == "Bow" and "Quiver" or (t == "Wand" or t == "Sceptre") and "Focus" or "Shield")
@@ -357,7 +355,7 @@ function M.uniques(params)
 				end
 			end
 			if top then
-				local key = top.slot:match("^Jewel") and "Jewel" or top.slot:gsub(" %d$", "")
+				local key = top.slot:match("^Jewel") and "Jewel" or top.slot:gsub(" Set %d$", ""):gsub(" %d$", "")
 				bySlot[key] = bySlot[key] or { }
 				local row = top.r
 				row.name = item.title or name

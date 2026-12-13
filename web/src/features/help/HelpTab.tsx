@@ -63,6 +63,7 @@ const SECTIONS: Section[] = [
         <p>PoB-Enhanced runs Path of Building&apos;s own calculator. Every number here is measured in <Term>your</Term> build, with your Config tab settings.</p>
         <Steps
           items={[
+            <>The button next to the logo shows the <Term>character and workspace</Term> you&apos;re working on. Click it to switch, or to start a new workspace for another character.</>,
             <>Press <Term>Import</Term> (top right) and paste a PoB share code, a link (pobb.in, pastebin, Maxroll, poe2db, Rentry), or your <Term>poe.ninja character page</Term> (<Kbd>poe.ninja/poe2/profile/&lt;account&gt;/&lt;league&gt;/character/&lt;name&gt;</Kbd>).</>,
             <>Check the <Term>summary card</Term> in the sidebar: DPS, EHP and your resources (Mana, Spirit, Rage, Runic Ward).</>,
             <>Set the <Term>Config</Term> tab to how you actually play (enemy conditions, buffs, charges). It changes every number.</>,
@@ -138,6 +139,9 @@ const SECTIONS: Section[] = [
             <><Term>Move a point</Term> (red, MOVE): the allocated point that is cheapest to refund, and what it gains elsewhere.</>,
             <><Term>Attribute nodes</Term> (amber): which +5 Str/Dex/Int choices to switch. Gear and gem requirements are respected.</>,
             <>Choose <Term>Balanced</Term>, <Term>Damage</Term> or <Term>Defence</Term> to change what the advisor optimises for.</>,
+            <>Some passives hold several effects. Click one you have allocated to pick another; the passives that depend on the old pick are refunded.</>,
+            <>Stats marked <Term>not counted</Term> are ones PoB can&apos;t read. No number includes them, so the advisor lists nearby passives like that under <Term>Can&apos;t be measured</Term>.</>,
+            <>A build from before 1.0 keeps its old tree. Press <Term>Convert to 1.0</Term> at the top to move it; you see what was lost or changed and can undo it.</>,
             <>Import or copy official <Kbd>pathofexile2.com/game/passive-skill-tree</Kbd> links with the tree link buttons.</>,
           ]}
         />
@@ -158,6 +162,7 @@ const SECTIONS: Section[] = [
             <><Term>Gear</Term>: what each item and mod is worth (dead mods flagged), what to look for on a replacement, and <Term>Search trade</Term>, which shows what is actually listed now, each listing measured in your build (seller details, copy whisper, a Buy now only filter). <Term>Design best rare</Term> builds the best rare for the slot from the real mod pool, measured in your build, with a trade search for it.</>,
             <><Term>Jewels</Term>: the same for jewels, plus the best unique jewels for each socket with the variant to buy (for example Prism of Belief rolled for your main skill).</>,
             <><Term>Sockets</Term>: what each rune, soul core and idol is worth and the best legal replacements. It respects corruption, level, per-item limits and character-wide limits (for example Ancient Augment). <Term>Build plan</Term> gives an ordered list of swaps measured together.</>,
+            <><Term>Reforging</Term>: which modifiers of your rares to replace with a Forgemark, which material to use and what it costs, with the odds. <Term>Try</Term> puts an outcome on your item in the planner. You can also paste an item you don&apos;t wear.</>,
             <><Term>Gems</Term>: what each support is worth, the best swap for the weakest one, and level/quality upgrades. One click applies a suggestion.</>,
             <><Term>Shop</Term>: uniques that would help most, with poe.ninja prices and a budget filter. <Term>Best in shop</Term> searches real listings (rares too) and keeps only the upgrades.</>,
           ]}
@@ -261,7 +266,7 @@ const SECTIONS: Section[] = [
     body: (
       <Points
         items={[
-          <>There is <Term>one live build</Term> per server, shared by every browser tab and agent. It is saved to the server's data folder after every change and comes back after a restart (Docker: keep the <Kbd>/data</Kbd> volume).</>,
+          <>There is <Term>one live build</Term> per workspace, shared by every browser tab and agent that opens it. It is saved to the server's data folder after every change and comes back after a restart (Docker: keep the <Kbd>/data</Kbd> volume).</>,
           <>There is <Term>no login</Term>. Anyone who can reach the server can change the build, so keep it on localhost, your home network or a tailnet.</>,
           <>Numbers follow PoB&apos;s calculator. Mods PoB doesn&apos;t support show as unmodelled, and the advisors treat them as worth 0.</>,
           <>Nothing is changed by advice, checks, plans or comparisons. Only Allocate, Apply, Equip, Copy and similar buttons change the build, and Undo reverses any of them.</>,

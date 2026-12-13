@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, qs } from "../../api/client";
 import { pendingFocus } from "../../components/CommandPalette";
 import { useAdvice, useBuildMutation, useReference, useReferenceCompare, useTreeLayout } from "../../api/hooks";
-import type { Advice, Comparison, LayoutNode, SocketedJewel, TreeNodeInfo } from "../../api/types";
+import type { Advice, Comparison, LayoutNode, SocketedJewel, TreeLayout, TreeNodeInfo } from "../../api/types";
 import { DeltaTable } from "../../components/DeltaTable";
 import { ErrorText } from "../../components/ErrorText";
 import { Modal } from "../../components/Modal";
@@ -45,7 +45,9 @@ function NodeTooltip({ node, x, y, allocated, note, jewel }: {
         {info.data?.pathLength && !allocated ? ` · ${info.data.pathLength} pt${info.data.pathLength > 1 ? "s" : ""}` : ""}
       </div>
       {info.data?.stats?.length ? (
-        <ul className="mt-2 space-y-0.5 text-[13px] text-magic">{info.data.stats.map((s, i) => <li key={i}>{s}</li>)}</ul>
+        <ul className="mt-2 space-y-0.5 text-[13px] text-magic">
+          {info.data.stats.map((s, i) => <li key={i}>{s}{info.data?.unread?.includes(s) && <span className="text-rare"> (not counted)</span>}</li>)}
+        </ul>
       ) : null}
       {node.type === "Socket" && (
         <div className="mt-2 text-[13px]">
@@ -71,6 +73,40 @@ function NodeTooltip({ node, x, y, allocated, note, jewel }: {
   );
 }
 
+/** Pick the effect of an allocated choice passive (1.0: Bannerlord, Infernal Covenant, Lessons in War...). */
+function ChoiceDialog({ node, picked, onRemove, onClose }: {
+  node: LayoutNode; picked?: number; onRemove: () => void; onClose: () => void;
+}) {
+  const choose = useBuildMutation((choice: number) => api.post("/tree/choice", { id: node.id, choice }));
+  return (
+    <Modal title={node.name ?? `Node ${node.id}`} onClose={onClose}>
+      <p className="text-sm text-ink-400">This passive has one effect at a time. Changing it refunds passives that depend on the old one.</p>
+      <ul className="mt-3 space-y-2">
+        {node.choices?.map((c) => (
+          <li key={c.id}>
+            <button aria-pressed={c.id === picked} disabled={choose.isPending}
+              className={`w-full rounded border px-3 py-2 text-left ${c.id === picked ? "border-gold bg-ink-800" : "border-ink-700 hover:bg-ink-800"}`}
+              onClick={() => choose.mutate(c.id, { onSuccess: onClose })}>
+              <div className="font-semibold text-gold-soft">{c.name}</div>
+              {c.stats.map((s, i) => <div key={i} className="text-[13px] text-magic">{s}</div>)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ErrorText error={choose.error} />
+      <div className="mt-3 flex justify-end">
+        <button className="btn" onClick={onRemove}>Refund this passive</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** The layout without passives that the current choices leave off the tree. */
+function visibleLayout(data: TreeLayout): TreeLayout {
+  const shown = (n: LayoutNode) => !n.requires || n.requires.effect === data.choices?.[String(n.requires.node)];
+  return { ...data, nodes: data.nodes.filter(shown) };
+}
+
 function TreeUrlDialog({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState("");
   const exported = useQuery({ queryKey: ["tree-url"], queryFn: () => api.get<{ url: string; code: string }>("/tree/export-url") });
@@ -93,7 +129,10 @@ function TreeUrlDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function TreeTab() {
-  const layout = useTreeLayout();
+  const layoutQuery = useTreeLayout();
+  const data = useMemo(() => layoutQuery.data && visibleLayout(layoutQuery.data), [layoutQuery.data]);
+  const layout = { data, isLoading: layoutQuery.isLoading, error: layoutQuery.error };
+  const [choosing, setChoosing] = useState<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<View | null>(null);
@@ -166,7 +205,7 @@ export function TreeTab() {
   const highlighted = useMemo(() => new Set(debounced.length >= 2 ? search.data?.map((n) => n.id) : []), [search.data, debounced]);
 
   const toggle = useBuildMutation((n: { id: number; alloc: boolean }) =>
-    api.post(n.alloc ? "/tree/deallocate" : "/tree/allocate", { ids: [n.id] }),
+    api.post<{ failedReasons?: Record<string, string> }>(n.alloc ? "/tree/deallocate" : "/tree/allocate", { ids: [n.id] }),
   );
   const reset = useBuildMutation(() => api.post("/tree/reset"));
 
@@ -261,7 +300,11 @@ export function TreeTab() {
     if (d && !d.moved && hover && !toggle.isPending) {
       const [sx, sy] = pos(e);
       const node = hitTest(layout.data!, viewRef.current!, sx, sy);
-      if (node && node.type !== "AscendClassStart") toggle.mutate({ id: node.id, alloc: allocated.has(node.id) });
+      if (!node || node.type === "AscendClassStart") return;
+      const alloc = allocated.has(node.id);
+      if (node.choices && alloc) setChoosing(node.id);
+      // Allocating a choice passive picks its first effect, so ask straight away.
+      else toggle.mutate({ id: node.id, alloc }, { onSuccess: () => node.choices && setChoosing(node.id) });
     }
   };
 
@@ -311,6 +354,9 @@ export function TreeTab() {
         </div>
       </div>
       <ErrorText error={toggle.error ?? layout.error} />
+      {toggle.data?.failedReasons && (
+        <p className="px-3 py-1 text-sm text-bad">{Object.values(toggle.data.failedReasons).join(" ")}</p>
+      )}
       <div className="flex min-h-0 flex-1">
         <div ref={wrapRef} className="relative min-w-0 flex-1 overflow-hidden bg-ink-950">
           <canvas
@@ -351,6 +397,10 @@ export function TreeTab() {
           </ul>
         ) : null}
       </div>
+      {choosing !== null && allocated.has(choosing) && byId.get(choosing) && (
+        <ChoiceDialog node={byId.get(choosing)!} picked={layout.data?.choices?.[String(choosing)]} onClose={() => setChoosing(null)}
+          onRemove={() => { toggle.mutate({ id: choosing, alloc: true }); setChoosing(null); }} />
+      )}
       {showUrl && <TreeUrlDialog onClose={() => setShowUrl(false)} />}
     </div>
   );

@@ -98,6 +98,8 @@ function M.add(params)
 			gem = ("%s %d/%d  1"):format(gem.name, gem.level or 20, gem.quality or 0)
 		elseif not gem:match("%d+/%d+") then
 			gem = gem .. " 20/0  1"
+		elseif gem:match("%d+/%d+%s*$") then -- PoB's parser also wants the gem count
+			gem = gem .. "  1"
 		end
 		lines[#lines + 1] = gem
 	end

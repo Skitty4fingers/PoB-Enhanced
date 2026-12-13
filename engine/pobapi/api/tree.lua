@@ -2,8 +2,46 @@
 local util = require("pobapi.util")
 local session = require("pobapi.session")
 local treelink = require("pobapi.treelink")
+local unread = require("pobapi.unread")
 
 local M = { }
+
+-- 1.0 "choice" passives (Bannerlord, Infernal Covenant...): one node, several effects, exactly one picked.
+local function choiceOptions(node)
+	local spec = session.build().spec
+	local treeNode = spec.tree.nodes[node.id]
+	if not (treeNode and treeNode.isMultipleChoiceVariant) then
+		return nil
+	end
+	local picked = node.alloc and spec.hashOverrides[node.id] -- PoB keeps the pick here, not on the node
+	local res = util.array()
+	for i, option in ipairs(treeNode.options) do
+		local stats = util.array()
+		for _, line in ipairs(option.sd or option.stats or { }) do
+			stats[#stats + 1] = util.strip(line)
+		end
+		res[i] = { id = option.effectId, name = option.name, stats = stats,
+			selected = picked and picked.variantEffectId == option.effectId or nil }
+	end
+	return res
+end
+
+-- Passives that only exist once another node is allocated with a given choice ("Lessons in War": Redblade...).
+local function requirement(node)
+	local req = node.variantRequirement
+	if not req then
+		return nil
+	end
+	local tree = session.build().spec.tree
+	local parent = tree.nodes[req.nodeId]
+	local res = { node = req.nodeId, name = parent and parent.name, effect = req.effectId }
+	for _, option in ipairs(parent and parent.options or { }) do
+		if option.effectId == req.effectId then
+			res.choice = option.name
+		end
+	end
+	return res
+end
 
 local function nodeInfo(node, withStats)
 	local res = {
@@ -14,12 +52,15 @@ local function nodeInfo(node, withStats)
 		allocated = node.alloc or false,
 		isAttribute = node.isAttribute or nil,
 		weaponSet = (node.allocMode or 0) > 0 and node.allocMode or nil,
+		choices = choiceOptions(node),
+		requires = requirement(node),
 	}
 	if withStats then
 		res.stats = util.array()
 		for _, line in ipairs(node.sd or { }) do
 			res.stats[#res.stats + 1] = util.strip(line)
 		end
+		res.unread = unread.lines(node)
 		if not node.alloc then
 			res.pathLength = node.path and #node.path or nil
 		end
@@ -101,17 +142,39 @@ local function eachNode(params)
 	return spec, list
 end
 
--- params.weaponSet: 1 or 2 spends weapon set points; default normal points.
+-- Why PoB refused to allocate a node, when there is something the caller can do about it.
+local function refusal(spec, node)
+	local req = requirement(node)
+	if req and not req.effect then
+		return ("%s is a placeholder: allocate %s and pick its choice to see the real passives"):format(node.dn, req.name or req.node)
+	elseif req and not spec:IsNodeVariantVisible(node) then
+		return ('%s needs %s allocated with the choice "%s"'):format(node.dn, req.name or req.node, req.choice or req.effect)
+	end
+end
+
+-- params.weaponSet: 1, 2 (or 3 with "Gain an additional Weapon Set") spends weapon set points; default normal points.
 function M.allocate(params)
 	local spec, list = eachNode(params)
+	local weaponSet = tonumber(params.weaponSet) or 0
+	if weaponSet > session.build().itemsTab:GetWeaponSetCount() then
+		util.fail("This build has no weapon set " .. weaponSet)
+	end
 	local failed = util.array()
 	local prevMode = spec.allocMode
-	spec.allocMode = tonumber(params.weaponSet) or 0
+	spec.allocMode = weaponSet
+	local reasons
 	for _, node in ipairs(list) do
 		if not node.alloc then
-			spec:AllocNode(node)
+			if node.path then
+				spec:AllocNode(node)
+			end
 			if not node.alloc then
 				failed[#failed + 1] = node.id
+				local reason = refusal(spec, node)
+				if reason then
+					reasons = reasons or { }
+					reasons[tostring(node.id)] = reason
+				end
 			end
 		end
 	end
@@ -119,7 +182,41 @@ function M.allocate(params)
 	session.recalc()
 	local res = M.get()
 	res.failed = failed
+	res.failedReasons = reasons
 	return res
+end
+
+-- Pick the effect of a choice passive: choice = effect id (from `choices`) or its name. Passives that depend on the
+-- previous choice are deallocated, as in game.
+function M.set_choice(params)
+	local spec = session.build().spec
+	local id = util.require(params, "id", "number")
+	local wanted = util.require(params, "choice")
+	local node = spec.nodes[id]
+	local options = node and choiceOptions(node)
+	if not options then
+		util.fail("Not a choice passive: " .. tostring(id))
+	end
+	if not node.alloc then
+		util.fail(("Allocate %s first, then pick its effect"):format(spec.tree.nodes[id].name))
+	end
+	local matches = { }
+	for _, option in ipairs(options) do
+		if option.id == tonumber(wanted) or option.name:lower() == tostring(wanted):lower() then
+			matches[#matches + 1] = option
+		end
+	end
+	if #matches ~= 1 then
+		local names = { }
+		for i, option in ipairs(options) do
+			names[i] = ("%s (%d)"):format(option.name, option.id)
+		end
+		util.fail(("%s choice %q. Options: %s"):format(#matches == 0 and "Unknown" or "Ambiguous", tostring(wanted), table.concat(names, ", ")))
+	end
+	spec:SwitchVariantNode(id, matches[1].id)
+	spec:BuildAllDependsAndPaths()
+	session.recalc()
+	return M.get()
 end
 
 function M.deallocate(params)
@@ -141,6 +238,107 @@ function M.reset()
 	return M.get()
 end
 
+-- Move the active tree to `version` (default: the newest). PoB keeps the passives whose id still exists and that still
+-- connect to the start; the result says which were lost, which changed their stats and which jewels came out.
+function M.convert(params)
+	local b = session.build()
+	local old = b.spec
+	local version = params.version or latestTreeVersion
+	if not treeVersions[version] then
+		util.fail("Unknown tree version: " .. tostring(version))
+	end
+	if old.treeVersion == version then
+		util.fail("This build already uses tree version " .. version)
+	end
+	local before, jewels = { }, { }
+	for id, node in pairs(old.allocNodes) do
+		if node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then
+			-- Compare with the plain node of each tree, so an attribute or effect pick doesn't count as a change.
+			local treeNode = old.tree.nodes[id] or node
+			before[id] = { id = id, name = node.dn, type = node.type, ascendancy = node.ascendancyName,
+				attribute = treeNode.isAttribute and node.dn or nil, stats = table.concat(treeNode.sd or { }, "\n") }
+		end
+	end
+	for _, slot in pairs(b.itemsTab.slots) do
+		if slot.nodeId and slot.selItemId and slot.selItemId ~= 0 then
+			jewels[slot.selItemId] = true
+		end
+	end
+	local from, oldClass, oldAscendancy = old.treeVersion, old.curClassName, old.curAscendClassName
+	b.treeTab:ConvertToVersion(version, true, false, true)
+	local spec = b.spec
+	-- PoB carries attribute picks over as whole nodes of the old tree: pick them again on the new one, and drop a pick
+	-- whose id is no longer an attribute node.
+	for id, override in pairs(copyTable(spec.hashOverrides, true)) do
+		local treeNode = spec.tree.nodes[id]
+		if not override.variantEffectId then
+			spec.hashOverrides[id] = nil
+			if treeNode and spec.nodes[id] then
+				spec:ReplaceNode(spec.nodes[id], treeNode)
+				for index, option in ipairs(treeNode.isAttribute and treeNode.options or { }) do
+					if (option.dn or option.name) == override.dn and spec:IsUnlockedAttributeForNodeId(id, override.dn) then
+						spec:SwitchAttributeNode(id, index)
+						spec:ReplaceNode(spec.nodes[id], spec.hashOverrides[id])
+						break
+					end
+				end
+			end
+		end
+	end
+	spec:BuildAllDependsAndPaths()
+	session.recalc()
+
+	local res = M.get()
+	local removed, unlinked, changed, kept = util.array(), util.array(), util.array(), 0
+	for id, was in pairs(before) do
+		local treeNode = spec.tree.nodes[id]
+		local row = { id = id, name = was.name, type = was.type, ascendancy = was.ascendancy }
+		if not treeNode then
+			removed[#removed + 1] = row
+		elseif not spec.allocNodes[id] then
+			row.newName = treeNode.dn ~= was.name and not was.attribute and treeNode.dn or nil
+			unlinked[#unlinked + 1] = row
+		else
+			kept = kept + 1
+			local stats = table.concat(treeNode.sd or { }, "\n")
+			if stats ~= was.stats and not (was.attribute and treeNode.isAttribute) then
+				row.newName = treeNode.dn ~= was.name and treeNode.dn or nil
+				row.before, row.after = util.strip(was.stats), util.strip(stats)
+				changed[#changed + 1] = row
+			end
+		end
+	end
+	local byName = function(a, c)
+		if a.name ~= c.name then return (a.name or "") < (c.name or "") end
+		return a.id < c.id
+	end
+	table.sort(removed, byName)
+	table.sort(unlinked, byName)
+	table.sort(changed, byName)
+	for _, slot in pairs(b.itemsTab.slots) do
+		if slot.nodeId and slot.selItemId and spec.allocNodes[slot.nodeId] then
+			jewels[slot.selItemId] = nil
+		end
+	end
+	local loose = util.array()
+	for id in pairs(jewels) do
+		loose[#loose + 1] = b.itemsTab.items[id] and util.strip(b.itemsTab.items[id].name) or tostring(id)
+	end
+	table.sort(loose)
+	res.conversion = {
+		from = from,
+		to = spec.treeVersion,
+		kept = kept,
+		removed = removed,
+		unlinked = unlinked,
+		changed = changed,
+		jewels = loose,
+		classChanged = (spec.curClassName ~= oldClass or spec.curAscendClassName ~= oldAscendancy)
+			and ("%s (%s) -> %s (%s)"):format(oldClass, oldAscendancy, spec.curClassName, spec.curAscendClassName) or nil,
+	}
+	return res
+end
+
 -- Choose the +5 attribute on attribute nodes: changes = { { id = <node id>, attribute = "Strength"|"Dexterity"|"Intelligence" } }.
 function M.set_attributes(params)
 	local spec = session.build().spec
@@ -158,6 +356,10 @@ function M.set_attributes(params)
 		end
 		if not index then
 			util.fail("Unknown attribute: " .. tostring(change.attribute))
+		end
+		-- Some options (0.5's Oracle extras) only exist while the node that unlocks them is allocated.
+		if not spec:IsUnlockedAttributeForNodeId(id, change.attribute) then
+			util.fail(tostring(change.attribute) .. " is not unlocked on this attribute node")
 		end
 		spec:SwitchAttributeNode(id, index)
 		spec:ReplaceNode(spec.nodes[id], spec.hashOverrides[id])
@@ -261,7 +463,14 @@ function M.layout()
 				for _, option in ipairs(treeNode.options) do
 					entry.options[#entry.options + 1] = { name = option.name, icon = option.icon }
 				end
+			elseif treeNode.isMultipleChoiceVariant then
+				entry.choices = choiceOptions(treeNode)
+				for i, option in ipairs(treeNode.options) do
+					entry.choices[i].icon = option.icon
+				end
 			end
+			entry.requires = requirement(treeNode)
+			entry.unread = unread.lines(treeNode)
 			nodes[#nodes + 1] = entry
 			for _, other in ipairs(node.linked or { }) do
 				if other.id > id and other.x and other.group and other.type ~= "OnlyImage" and (node.ascendancyName == other.ascendancyName) then
