@@ -579,7 +579,7 @@ function GemsSection({ metric }: { metric: Metric }) {
               {g.isMain && <span className="rounded bg-gold/15 px-1.5 text-xs text-gold-soft">main</span>}
               {(() => { const a = g.gems.find((x) => !x.support && x.bonusLevels); return a ? <span className="text-xs text-good" title="Levels from items and jewels on top of the gem's own">Lv {a.effectiveLevel} (+{a.bonusLevels} from items)</span> : null; })()}
               <span className="ml-auto text-xs text-ink-400" title="Damage skills are measured on their own DPS; utility skills on what they do for your build">
-                {g.measuredOn === "skill" ? "its own DPS" : "build"}
+                {g.uncalculated ? "damage not calculated" : g.measuredOn === "skill" ? "its own DPS" : "build"}
               </span>
             </div>
             <ul className="mt-2 space-y-1 text-sm">
@@ -592,10 +592,11 @@ function GemsSection({ metric }: { metric: Metric }) {
             </ul>
             {g.swap && (
               <p className="mt-2 text-xs text-ink-400">
-                Swap <span className="text-ink-200">{g.swap.replace}</span> → <span className="text-good">{g.swap.with}</span> (<GainText g={g.swap.gain} compact />)
-                {g.swap.alternatives.length > 1 && <> · also {g.swap.alternatives.slice(1).map((alt) => alt.name).join(", ")}</>}
+                Swap <span className="text-ink-200">{g.swap.replace}</span> → <span className="text-good">{g.swap.with}</span>{g.swap.tier ? `, tier ${g.swap.tier}` : ""} (<GainText g={g.swap.gain} compact />)
+                {g.swap.alternatives.length > 1 && <> · also {g.swap.alternatives.slice(1).map((alt) => alt.tier ? `${alt.name} (tier ${alt.tier})` : alt.name).join(", ")}</>}
               </p>
             )}
+            {g.uncalculated && <p className="mt-2 text-xs text-ink-400">Path of Building can&apos;t work out this skill&apos;s damage, so it can&apos;t rank damage supports for it.</p>}
             {g.lineage && <p className="mt-1 text-xs text-ink-400">Lineage option: <span className="text-unique">{g.lineage.name}</span> (<GainText g={g.lineage} compact />)</p>}
           </div>
         ))}

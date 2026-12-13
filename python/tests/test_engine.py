@@ -732,6 +732,25 @@ def test_import_page_fills_in_missing_skills_and_weapons(service):
         service.import_page("https://example.com/x", code, [], [])
 
 
+def test_gem_advice_skips_removed_supports_and_uncalculated_skills(service):
+    service.new_build("Duelist", "Master at Arms", 38)
+    service.call("items.equip", text="Rarity: Rare\nTest Maul\nFelled Greatclub\n--------\nItem Level: 20")
+    service.call("skills.add", gems=["Boneshatter 8/0", "Bleed I 1/0"])
+    service.call("skills.add", gems=["Herald of Ash 5/0", "Magnified Area I 1/0"], makeMain=False)
+    advice = service.gems_advice()
+    removed = {"Bleed I", "Bleed II", "Bleed III", "Poison I", "Armour Break"}
+    offered = [alt["name"] for g in advice["groups"] if g.get("swap") for alt in g["swap"]["alternatives"]]
+    assert not removed & set(offered)
+    assert all(alt["score"] > 0 for g in advice["groups"] if g.get("swap") for alt in g["swap"]["alternatives"])
+    assert {"name": "Bleed I", "problem": "No longer in the game"}.items() <= advice["problems"][0].items()
+    herald = next(g for g in advice["groups"] if g["skills"][0] == "Herald of Ash")
+    assert herald["uncalculated"] and herald["measuredOn"] == "build"
+    assert all(abs(u["gain"]["dpsPercent"]) < 1000 for u in advice["upgrades"])
+    names = {g["name"] for g in service.call("data.gems", query="bleed", support=True)}
+    assert not removed & names
+    assert "Open Wound" in {g["name"] for g in service.call("data.gems", query="wound", support=True)}
+
+
 def test_reforge_limits(service):
     low = service.call("reforge.advise", slot="Ring 1", text=RARE_RING.format(level=30, extra=""))
     assert [m["name"] for m in low["materials"] if m["usable"]] == ["Vermilion Gold"]

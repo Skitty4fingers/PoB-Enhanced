@@ -142,7 +142,7 @@ function M.suggest(name)
 	local res = { }
 	for word in tostring(name):gmatch("%a%a%a+") do
 		for _, gem in pairs(data.gems) do
-			if #res < 5 and util.contains(gem.name, word) then
+			if #res < 5 and util.contains(gem.name, word) and not util.unobtainableSupport(gem) then
 				local dup = false
 				for _, r in ipairs(res) do dup = dup or r == gem.name end
 				if not dup then res[#res + 1] = gem.name end

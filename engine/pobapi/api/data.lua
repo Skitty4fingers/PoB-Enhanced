@@ -19,6 +19,7 @@ function M.gems(params)
 		local ge = gem.grantedEffect
 		local isSupport = ge and ge.support or false
 		if (query == "" or util.contains(gem.name, query) or util.contains(gem.tagString, query))
+			and not util.unobtainableSupport(gem)
 			and (params.support == nil or params.support == isSupport) then
 			res[#res + 1] = {
 				id = id,

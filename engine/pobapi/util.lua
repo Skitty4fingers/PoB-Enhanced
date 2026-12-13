@@ -19,6 +19,13 @@ function M.require(params, key, kind)
 	return v
 end
 
+-- Supports that can't be obtained: PoB keeps removed ones (Bleed, Poison... since 1.0) and unreleased ones in its data
+-- at tier 0. Lineage supports are tier 0 as well, but they drop.
+function M.unobtainableSupport(gemData)
+	local ge = gemData and gemData.grantedEffect
+	return ge ~= nil and ge.support == true and not ge.isLineage and (ge.legacy == true or (gemData.Tier or 0) == 0)
+end
+
 -- Remove SimpleGraphic colour escapes (^7, ^xRRGGBB).
 function M.strip(text)
 	if type(text) ~= "string" then

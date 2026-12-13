@@ -10,6 +10,10 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   opens PoB-Enhanced with the page's Path of Building code. Skills, supports and weapons missing from that code are
   filled in from the page. Gem quality isn't listed there. New `POST /api/build/import-page`.
 - A poe.ninja link that can't be read says what to do instead of showing a 404.
+- **Gem advice only suggests supports you can get.** PoB's data keeps supports that 1.0 removed (Bleed, Poison, Armour
+  Break and more) and unreleased ones; these are no longer suggested or searchable, and are flagged when a build still
+  uses one. Suggestions show the support's tier.
+- Skills whose damage PoB can't calculate, such as Herald of Ash, no longer get gains of millions of percent.
 - `skills.add` can add gems to an existing group, such as supports for a skill an item grants.
 
 ## 0.2.4 (2026-12-12): Path of Exile 2 1.0

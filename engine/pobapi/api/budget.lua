@@ -415,7 +415,7 @@ function M.check_item(params)
 			if lost then
 				ea = 0
 			end
-			if eb > 0 or ea > 0 then
+			if eb >= 0.01 or ea >= 0.01 then
 				local ge = group.displaySkillList[#group.displaySkillList].activeEffect.grantedEffect
 				skills[#skills + 1] = {
 					group = gi,
@@ -423,7 +423,7 @@ function M.check_item(params)
 					isMain = b.mainSocketGroup == gi or nil,
 					before = eb,
 					after = ea,
-					percent = eb > 0 and (ea / eb - 1) * 100 or nil,
+					percent = eb >= 0.01 and (ea / eb - 1) * 100 or nil,
 					totemsBefore = sb.totems,
 					totemsAfter = (not lost) and sa.totems or nil,
 					lost = lost or nil,
@@ -623,7 +623,7 @@ function M.explain_item(params)
 		item = item.name,
 		before = eb,
 		after = ea,
-		percent = eb > 0 and (ea / eb - 1) * 100 or nil,
+		percent = eb >= 0.01 and (ea / eb - 1) * 100 or nil,
 		totemsBefore = sb.totems,
 		totemsAfter = sa.totems,
 		lost = lost,

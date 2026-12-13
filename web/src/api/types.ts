@@ -791,8 +791,10 @@ export interface GemAdviceGroup {
   skills: string[];
   isMain: boolean;
   measuredOn: "skill" | "build";
+  /** PoB can't work out this skill's damage (Herald of Ash), so its supports are only measured on the build. */
+  uncalculated?: boolean;
   gems: GemAdviceGem[];
-  swap?: { replace: string; index: number; with: string; gain: Gain; alternatives: (Gain & { name: string })[] };
+  swap?: { replace: string; index: number; with: string; tier?: number; gain: Gain; alternatives: (Gain & { name: string; tier?: number })[] };
   lineage?: Gain & { name: string };
 }
 

@@ -390,9 +390,12 @@ local function budgetDeltas(r, base, h)
 	return r
 end
 
+-- Below this a value is PoB's rounding dust, and a percentage of it says nothing.
+local DUST = 0.01
+
 local function pct(before, after)
-	if before == 0 then
-		return after ~= 0 and 100 or 0
+	if math.abs(before) < DUST then
+		return math.abs(after) >= DUST and 100 or 0
 	end
 	return (after - before) / math.abs(before) * 100
 end

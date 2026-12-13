@@ -13,6 +13,9 @@ local SCORE = {
 	ehp = function(r) return r.ehpPercent end,
 }
 local MIN = 0.05 -- percent
+-- A secondary skill below this share of the build's DPS is one PoB can't calculate: Herald of Ash's overkill explosion
+-- comes out at 0.0007 DPS, and any support that adds damage would look like millions of percent.
+local MIN_SHARE = 0.01
 
 local function family(name)
 	return (name:gsub("%s+[IVX]+$", ""))
@@ -44,11 +47,11 @@ function M.advise(params)
 		end
 	end
 
-	-- Candidate supports (non-legacy, not item/tree granted), measured per group below.
+	-- Candidate supports (obtainable, not item/tree granted), measured per group below.
 	local supports = { }
 	for id, gemData in pairs(data.gems) do
 		local ge = gemData.grantedEffect
-		if ge and ge.support and not ge.legacy and not ge.fromItem and not ge.fromTree then
+		if ge and ge.support and not util.unobtainableSupport(gemData) and not ge.fromItem and not ge.fromTree then
 			supports[#supports + 1] = { id = id, data = gemData }
 		end
 	end
@@ -66,11 +69,14 @@ function M.advise(params)
 			-- (curses, auras, buffs) on what they do for the build.
 			local isMain = b.mainSocketGroup == gi
 			local override = { }
-			local ref, ownSkill = base, false
+			local ref, ownSkill, uncalculated = base, false, false
 			if not isMain then
-				local own = reference._headline(calcFunc({ mainSocketGroup = gi }), nil, gi)
-				if own.dps > 0 then
+				local output = calcFunc({ mainSocketGroup = gi })
+				local own = reference._headline(output, nil, gi)
+				if own.dps >= math.max(1, base.dps * MIN_SHARE) then
 					override, ref, ownSkill = { mainSocketGroup = gi }, own, true
+				else
+					uncalculated = own.dps > 0 or (output.AverageDamage or 0) > 0 -- it hits, but PoB has no rate for it
 				end
 			end
 			local measure = measurer(ref, ownSkill, ownSkill and gi or nil)
@@ -80,6 +86,7 @@ function M.advise(params)
 				label = (group.label ~= "" and group.label) or util.strip(group.displayLabel or ""),
 				skills = skillNames,
 				isMain = isMain,
+				uncalculated = uncalculated or nil,
 				gems = util.array(),
 			}
 			local families, weakest = { }, nil
@@ -98,6 +105,9 @@ function M.advise(params)
 					g.problems[#g.problems + 1] = "Disabled"
 				else
 					if g.support then
+						if util.unobtainableSupport(gem.gemData) then
+							g.problems[#g.problems + 1] = "No longer in the game"
+						end
 						local fam = family(name)
 						if families[fam] then
 							g.problems[#g.problems + 1] = "Duplicate of " .. families[fam]
@@ -174,6 +184,7 @@ function M.advise(params)
 							gem.displayEffect = nil
 							local r = measure(swapCalc(override))
 							r.name = cand.data.name
+							r.tier = (cand.data.Tier or 0) > 0 and cand.data.Tier or nil
 							r.lineage = cand.data.grantedEffect.isLineage or nil
 							alternatives[#alternatives + 1] = r
 						end
@@ -188,16 +199,17 @@ function M.advise(params)
 						bestLineage = bestLineage or alt
 					else
 						bestAlt = bestAlt or alt
-						if #top < 3 then top[#top + 1] = alt end
+						if #top < 3 and alt.score >= MIN then top[#top + 1] = alt end
 					end
 				end
 				if bestLineage and bestLineage.score >= MIN and (not bestAlt or bestLineage.score > bestAlt.score) then
 					entry.lineage = bestLineage
 				end
 				if bestAlt and bestAlt.score >= MIN then
-					entry.swap = { replace = weakest.g.name, index = weakest.g.index, with = bestAlt.name, gain = bestAlt, alternatives = top }
+					entry.swap = { replace = weakest.g.name, index = weakest.g.index, with = bestAlt.name, tier = bestAlt.tier, gain = bestAlt, alternatives = top }
 					upgrades[#upgrades + 1] = { kind = "swap", group = gi, index = weakest.g.index, name = weakest.g.name, with = bestAlt.name, gain = bestAlt,
-						text = ("Replace %s with %s in %s"):format(weakest.g.name, bestAlt.name, skillNames[1] or entry.label) }
+						text = ("Replace %s with %s%s in %s"):format(weakest.g.name, bestAlt.name,
+							bestAlt.tier and (" (tier %d)"):format(bestAlt.tier) or "", skillNames[1] or entry.label) }
 				end
 			end
 			groups[#groups + 1] = entry
