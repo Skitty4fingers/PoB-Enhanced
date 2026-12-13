@@ -54,6 +54,8 @@ named copies.
 - **Sockets**: what each rune, soul core and idol is worth and the best legal replacement per socket, respecting
   corruption, level, per-item and character-wide limits (such as Ancient Augment). **Build plan** orders the swaps
   and measures them together, including paired swaps that free a limit.
+- **Reforging** (new in PoE2 1.0): which modifiers of your rares to replace with a Forgemark, which material to use,
+  its price and the odds of a better item. Try an outcome in the planner first.
 - **Gems**: what each support is worth, the best replacement for the weakest support in each skill, gem level and
   quality upgrades, and problems like disabled or harmful supports. Levels added by items and jewels are shown. One
   click applies a suggestion.

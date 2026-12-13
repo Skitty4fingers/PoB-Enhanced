@@ -3,7 +3,7 @@
 Versions of the enhanced layer (engine API, MCP server, REST API, web UI). The upstream Path of Building changes
 are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
-## Unreleased: Path of Exile 2 1.0
+## 0.2.4 (2026-12-12): Path of Exile 2 1.0
 
 - **Path of Building 0.25.0** plus its post-release fixes (upstream `dev` at 868135ae4): the 1.0 passive tree, the
   Duelist and Shadow classes with Knight, Master at Arms, Assassin and Infiltrator, and the 1.0 items, gems and mods.
