@@ -31,6 +31,23 @@ class ImportBuild(BaseModel):
     source: str = Field(description="Share code, pobb.in/pastebin/poe.ninja link, or XML")
 
 
+class PageGem(BaseModel):
+    name: str = Field(max_length=80)
+    level: int | None = Field(None, ge=1, le=40)
+
+
+class PageWeapon(BaseModel):
+    set: int = Field(1, ge=1, le=3)
+    text: str = Field(max_length=5000)
+
+
+class ImportPage(BaseModel):
+    link: str = Field(max_length=500, description="The poe.ninja character page the code was copied from")
+    code: str = Field(max_length=1_000_000, description="Its 'Import Code for Path of Building'")
+    skills: list[list[PageGem]] = Field(default_factory=list, max_length=40)
+    weapons: list[PageWeapon] = Field(default_factory=list, max_length=8)
+
+
 class Character(BaseModel):
     level: int | None = Field(None, ge=1, le=100)
     className: str | None = None
@@ -318,6 +335,13 @@ def delete_saved_build(build_id: str) -> Any:
 @router.post("/build/import")
 def import_build(body: ImportBuild) -> dict[str, Any]:
     return svc().load(body.source)
+
+
+@router.post("/build/import-page")
+def import_page(body: ImportPage) -> dict[str, Any]:
+    """A poe.ninja character sent by the import button in the user's browser."""
+    data = body.model_dump()
+    return svc().import_page(data["link"], data["code"], data["skills"], data["weapons"])
 
 
 @router.get("/build/export")

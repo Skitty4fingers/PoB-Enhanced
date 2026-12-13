@@ -3,6 +3,15 @@
 Versions of the enhanced layer (engine API, MCP server, REST API, web UI). The upstream Path of Building changes
 are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
+## Unreleased
+
+- **Import from your poe.ninja character page with one click.** poe.ninja keeps its character API for its own site, and
+  profile links stopped working. Import now has a bookmark to drag to the bookmarks bar: pressed on a character page, it
+  opens PoB-Enhanced with the page's Path of Building code. Skills, supports and weapons missing from that code are
+  filled in from the page. Gem quality isn't listed there. New `POST /api/build/import-page`.
+- A poe.ninja link that can't be read says what to do instead of showing a 404.
+- `skills.add` can add gems to an existing group, such as supports for a skill an item grants.
+
 ## 0.2.4 (2026-12-12): Path of Exile 2 1.0
 
 - **Path of Building 0.25.0** plus its post-release fixes (upstream `dev` at 868135ae4): the 1.0 passive tree, the

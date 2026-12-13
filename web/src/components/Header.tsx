@@ -3,26 +3,30 @@ import { CircleHelp, Download, FilePlus2, Radio, RefreshCw, Search, Upload } fro
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useBuildMutation } from "../api/hooks";
+import { profileCharacter, sentCharacter } from "../api/ninja";
 import type { BuildInfo, SourceInfo, VersionInfo } from "../api/types";
 import { ExportDialog, ImportDialog, NewBuildDialog } from "./BuildDialogs";
 import { BuildsButton, HistoryControls } from "./HistoryControls";
 import { LevelEditor } from "./LevelEditor";
+import { NinjaImportDialog } from "./NinjaImport";
 import { ThemePicker } from "./ThemeControls";
 import { WorkspaceSwitcher } from "./WorkspaceControls";
 
-type Dialog = "import" | "export" | "new" | null;
+type Dialog = "import" | "export" | "new" | "ninja" | null;
 
 type Stats = Record<string, number>;
 
 const fmt = (v?: number) => (v === undefined ? "?" : Math.round(v).toLocaleString());
 
-/** Re-import the build from the link it came from (poe.ninja character page, pobb.in, ...), keeping config. */
-function UpdateButton() {
+/** Re-import the build from the link it came from (pobb.in, ...), keeping config. A poe.ninja character goes through its page. */
+function UpdateButton({ onCharacter }: { onCharacter: (link: string) => void }) {
   const source = useQuery({ queryKey: ["build-source"], queryFn: () => api.get<SourceInfo>("/build/source") });
   const [summary, setSummary] = useState<string | null>(null);
   const refresh = useBuildMutation(() => api.post<{ before: Stats; after: Stats }>("/build/refresh"));
   if (!source.data?.source) return null;
-  const run = () =>
+  const link = source.data.source;
+  const character = profileCharacter(link);
+  const run = () => character ? onCharacter(link) :
     refresh.mutate(undefined, {
       onSuccess: ({ before, after }) => {
         const dps = (o: Stats) => Math.max(o.TotalDPS ?? 0, o.CombinedDPS ?? 0);
@@ -39,7 +43,7 @@ function UpdateButton() {
       {summary && <span className="text-xs text-good">{summary}</span>}
       {refresh.error ? <span className="text-xs text-bad">{String((refresh.error as Error).message)}</span> : null}
       <button className="btn" disabled={refresh.isPending} onClick={run}
-        title={`Re-import from ${source.data.source}${when ? ` (last loaded ${when})` : ""}. Your Config tab settings are kept.`}>
+        title={character ? `Update ${character} from its poe.ninja page${when ? ` (last loaded ${when})` : ""}` : `Re-import from ${source.data.source}${when ? ` (last loaded ${when})` : ""}. Your Config tab settings are kept.`}>
         <RefreshCw size={14} className={refresh.isPending ? "animate-spin" : ""} /> {refresh.isPending ? "Updating…" : "Update"}
       </button>
     </>
@@ -81,8 +85,9 @@ function VersionBadge() {
 }
 
 export function Header({ info, revision }: { info?: BuildInfo; revision?: number }) {
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const close = () => setDialog(null);
+  const [dialog, setDialog] = useState<Dialog>(sentCharacter ? "ninja" : null);
+  const [link, setLink] = useState<string>();
+  const close = () => { setDialog(null); setLink(undefined); };
   // The command palette (Ctrl+K) opens these dialogs.
   useEffect(() => {
     const onCommand = (e: Event) => {
@@ -116,7 +121,7 @@ export function Header({ info, revision }: { info?: BuildInfo; revision?: number
           <Search size={14} /><span className="hidden xl:inline">Search</span> <kbd className="rounded border border-ink-600 px-1 text-[10px]">Ctrl K</kbd>
         </button>
         <HistoryControls />
-        <UpdateButton />
+        <UpdateButton onCharacter={(l) => { setLink(l); setDialog("import"); }} />
         <BuildsButton />
         <button className="btn" onClick={() => setDialog("new")}><FilePlus2 size={14} /> New</button>
         <button className="btn" onClick={() => setDialog("import")}><Upload size={14} /> Import</button>
@@ -124,7 +129,8 @@ export function Header({ info, revision }: { info?: BuildInfo; revision?: number
         <ThemePicker />
         <button className="btn btn-ghost" onClick={() => { window.location.hash = "help"; }} title="Help guide" aria-label="Help guide"><CircleHelp size={16} /></button>
       </div>
-      {dialog === "import" && <ImportDialog info={info} onClose={close} />}
+      {dialog === "import" && <ImportDialog info={info} link={link} onClose={close} />}
+      {dialog === "ninja" && sentCharacter && <NinjaImportDialog character={sentCharacter} info={info} onClose={close} />}
       {dialog === "export" && <ExportDialog onClose={close} />}
       {dialog === "new" && <NewBuildDialog info={info} onClose={close} />}
     </header>

@@ -43,15 +43,6 @@ local function groupInfo(b, index, group)
 	return res
 end
 
-function M.list()
-	local b = session.build()
-	local res = util.array()
-	for i, group in ipairs(b.skillsTab.socketGroupList) do
-		res[#res + 1] = groupInfo(b, i, group)
-	end
-	return res
-end
-
 local function getGroup(params)
 	local b = session.build()
 	local index = util.require(params, "group", "number")
@@ -60,6 +51,15 @@ local function getGroup(params)
 		util.fail("No socket group at index " .. index)
 	end
 	return b, group, index
+end
+
+function M.list()
+	local b = session.build()
+	local res = util.array()
+	for i, group in ipairs(b.skillsTab.socketGroupList) do
+		res[#res + 1] = groupInfo(b, i, group)
+	end
+	return res
 end
 
 function M.set_main(params)
@@ -75,8 +75,10 @@ end
 -- Adds a socket group using PoB's clipboard format, one gem per line:
 --   "<Gem Name> <level>/<quality> <state> <count>"  e.g. "Spark 20/0  1"
 -- Plain gem names are also accepted and default to level 20, quality 0.
+-- With `group` the gems join that existing group instead, such as supports for a skill an item grants.
 function M.add(params)
 	local b = session.build()
+	local target = params.group and select(2, getGroup(params))
 	local lines = { }
 	if params.label then
 		lines[#lines + 1] = "Label: " .. params.label
@@ -109,6 +111,15 @@ function M.add(params)
 		util.fail("No gems were recognised")
 	end
 	local index = #b.skillsTab.socketGroupList
+	if target then
+		local pasted = table.remove(b.skillsTab.socketGroupList)
+		for _, gem in ipairs(pasted.gemList) do
+			table.insert(target.gemList, gem)
+		end
+		b.skillsTab:SetDisplayGroup(nil)
+		b.skillsTab:ProcessSocketGroup(target)
+		index = params.group
+	end
 	local info = groupInfo(b, index, b.skillsTab.socketGroupList[index])
 	info.warnings = util.array()
 	for _, gem in ipairs(info.gems) do

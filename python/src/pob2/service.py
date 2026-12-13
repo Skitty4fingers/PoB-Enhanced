@@ -470,20 +470,102 @@ class PoBService:
             raise ValueError("This build wasn't imported from a link, so there is nothing to refresh from")
         keys = ["TotalDPS", "CombinedDPS", "Life", "EnergyShield", "TotalEHP"]
         before = self.call("stats.get", keys=keys)
-        config = {
+        config = self._changed_config()
+        with self.operation("Update from source"):
+            info = self.load(self.source)
+            self._restore_config(config)
+        after = self.call("stats.get", keys=keys)
+        return {"info": info, "before": before, "after": after, "source": self.source_info()}
+
+    def _changed_config(self) -> dict[str, Any]:
+        return {
             c["var"]: c["value"]
             for c in self.call("config.list", all=True)
             if c.get("value") is not None and c.get("value") != c.get("default")
         }
-        with self.operation("Update from source"):
-            info = self.load(self.source)
-            if config:
-                try:
-                    self.call("config.set", values=config)
-                except EngineError:
-                    pass  # options that no longer apply to the refreshed build
-        after = self.call("stats.get", keys=keys)
-        return {"info": info, "before": before, "after": after, "source": self.source_info()}
+
+    def _restore_config(self, config: dict[str, Any]) -> None:
+        if config:
+            try:
+                self.call("config.set", values=config)
+            except EngineError:
+                pass  # options that no longer apply to the new build
+
+    def import_page(
+        self, link: str, code: str, skills: list[list[dict[str, Any]]], weapons: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """A poe.ninja character sent by the import button in the user's browser; poe.ninja is not contacted.
+
+        Its share code can lack skills and weapons, so the ones shown on the page fill in what is missing. Importing
+        the character that is already loaded keeps the Config tab."""
+        parsed = market.parse_character_url(link)
+        if not parsed:
+            raise ValueError("Not a poe.ninja PoE2 character link")
+        link = link.strip()
+        xml = codec.decode_code(code)
+        update = self.source == link
+        config = self._changed_config() if update else {}
+        with self.operation("Update character" if update else "Import character"):
+            self.call("build.load_xml", xml=xml, name=parsed[3])
+            self.source, self.source_loaded_at = link, time.time()
+            try:
+                self.source_league = market.character_league(link)
+            except Exception:  # noqa: BLE001 - league lookup is a convenience
+                self.source_league = None
+            notes = self._add_weapons(weapons) + self._add_skills(skills)
+            self._restore_config(config)
+        return {"info": self.info(), "notes": notes, "updated": update}
+
+    def _add_weapons(self, weapons: list[dict[str, Any]]) -> list[str]:
+        notes = []
+        worn = {i["slot"] for i in self.call("items.list", full=False) if i.get("item")}
+        suffix = {1: "", 2: " Swap", 3: " Set 3"}
+        for weapon in weapons:
+            end = suffix.get(weapon.get("set", 1), "")
+            main, off = f"Weapon 1{end}", f"Weapon 2{end}"
+            try:
+                primary = self.call("items.parse", text=weapon["text"]).get("primarySlot")
+                slot = main if primary == "Weapon 1" and main not in worn else off
+                if slot not in worn:
+                    self.call("items.equip", text=weapon["text"], slot=slot)
+                    worn.add(slot)
+            except EngineError as exc:
+                notes.append(f"A weapon could not be read: {exc}")
+        return notes
+
+    def _add_skills(self, skills: list[list[dict[str, Any]]]) -> list[str]:
+        """Add the skills and supports the build doesn't have yet; skills an item grants only get their supports."""
+        notes, changed = [], []
+        for gems in skills:
+            if not gems:
+                continue
+            same = [
+                group
+                for group in self.call("skills.list")
+                if group["gems"] and group["gems"][0]["name"] == gems[0]["name"] and group["index"] not in changed
+            ]
+            if any(len(group["gems"]) > 1 for group in same):
+                continue  # complete already
+            wanted = gems[1:] if same else gems
+            if not wanted:
+                continue
+            lines = [f"{g['name']} {g.get('level') or 1}/0" for g in wanted]
+            try:
+                group = self.call("skills.add", gems=lines, **({"group": same[0]["index"]} if same else {}))
+                changed.append(group["index"])
+                notes += group.get("warnings") or []
+            except EngineError as exc:
+                notes.append(f"{gems[0]['name']}: {exc}")
+        # Show the skill that hits hardest first.
+        best = (0.0, None)
+        for index in changed:
+            self.call("skills.set_main", group=index)
+            dps = self.call("stats.get", keys=["CombinedDPS"]).get("CombinedDPS") or 0
+            best = max(best, (dps, index), key=lambda b: b[0])
+        if changed:
+            self.call("skills.set_main", group=best[1] or changed[0])
+            notes.append("Gem quality isn't listed on the page, so the added gems have 0% quality")
+        return notes
 
     def export(self) -> dict[str, str]:
         xml = self.call("build.export_xml")["xml"]

@@ -1,8 +1,10 @@
 """poe.ninja / trade helpers that don't need the network."""
 
 import json
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pytest
 
 from pob2 import codec, market
@@ -33,10 +35,20 @@ def test_leagues(monkeypatch):
     assert market.league_from_slug("conquerorsofwraeclast") == "Conquerors of Wraeclast"
 
 
+def test_unreadable_character_link_says_what_to_do(monkeypatch):
+    def not_found(url, ttl, **kw):
+        request = httpx.Request("GET", url)
+        raise httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request))
+
+    monkeypatch.setattr(market, "_get_json", not_found)
+    with pytest.raises(codec.CodecError, match="Import Code for Path of Building"):
+        codec.resolve("https://poe.ninja/poe2/profile/acc-1234/conquerorsofwraeclast/character/MyChar")
+
+
 def test_ended_league_falls_back_to_the_current_one(monkeypatch):
     names = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"]
     monkeypatch.setattr(market, "_get_json", lambda url, ttl, **kw: [{"id": n, "name": n} for n in names])
-    service = PoBService()
+    service = PoBService(SimpleNamespace())  # no engine needed
     service.source_league = "Forbidden Rites"
     assert service.league() == "Conquerors of Wraeclast"
     service.source_league = "Standard"

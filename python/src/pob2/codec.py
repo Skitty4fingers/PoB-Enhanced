@@ -31,6 +31,14 @@ SUPPORTED = (
 )
 
 
+# poe.ninja keeps its character API for its own site, so a character link can stop working at any time.
+NINJA_CHARACTER_HELP = (
+    "poe.ninja didn't let the app read this character. Open the character page in your browser, copy the "
+    "'Import Code for Path of Building' and paste that code here instead of the link. If skills or weapons are "
+    "missing from it, import the character in the Path of Building app and paste its share code."
+)
+
+
 class CodecError(ValueError):
     """Raised when a build code, link or XML cannot be decoded."""
 
@@ -69,6 +77,8 @@ def resolve(source: str, *, timeout: float = 15.0) -> str:
         if market.is_character_url(text):
             try:
                 return decode_code(market.character_code(text)[0])
+            except httpx.HTTPError as exc:
+                raise CodecError(NINJA_CHARACTER_HELP) from exc
             except ValueError as exc:
                 raise CodecError(str(exc)) from exc
         url = raw_url(text) or _maxroll_pob_url(text, timeout)

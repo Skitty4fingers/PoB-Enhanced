@@ -700,6 +700,38 @@ def test_reforge_advice_and_apply(service):
     assert not service.call("reforge.advise", slot="Ring 1").get("blocked")
 
 
+def test_import_page_fills_in_missing_skills_and_weapons(service):
+    link = "https://poe.ninja/poe2/profile/acc-1234/standard/character/MyChar"
+    service.new_build(class_name="Sorceress", level=40)
+    code = service.export()["code"]
+    skills = [
+        [{"name": "Spark", "level": 9}, {"name": "Pierce I", "level": None}],
+        [{"name": "Not A Gem", "level": 3}],
+    ]
+    weapon = "Rarity: Rare\nStorm Song\nAttuned Wand\n--------\nItem Level: 40\n--------\n30% increased Spell Damage"
+    result = service.import_page(link, code, skills, [{"set": 1, "text": weapon}, {"set": 2, "text": weapon}])
+    assert result["info"]["name"] == "MyChar" and not result["updated"]
+    worn = {i["slot"] for i in service.call("items.list") if i.get("item")}
+    assert {"Weapon 1", "Weapon 1 Swap"} <= worn
+    spark = next(g for g in service.call("skills.list") if g["gems"][0]["name"] == "Spark")
+    assert spark["isMain"] and [g["level"] for g in spark["gems"]] == [9, 1]
+    assert any("Not A Gem" in n for n in result["notes"])
+
+    # Supports alone join the group that is already there, and an update keeps the Config tab.
+    service.call("config.set", values={"conditionFullLife": True})
+    code = service.export()["code"]
+    more = [[{"name": "Spark", "level": 9}, {"name": "Pierce I", "level": None}]]
+    again = service.import_page(link, code, more, [])
+    assert again["updated"]
+    assert sum(g["gems"][0]["name"] == "Spark" for g in service.call("skills.list")) == 1
+    assert service._changed_config().get("conditionFullLife") is True
+    group = service.call("skills.add", gems=["Frostbolt 5/0"])["index"]
+    joined = service.call("skills.add", gems=["Pierce I 1/0"], group=group)
+    assert [g["name"] for g in joined["gems"]] == ["Frostbolt", "Pierce I"]
+    with pytest.raises(ValueError, match="character link"):
+        service.import_page("https://example.com/x", code, [], [])
+
+
 def test_reforge_limits(service):
     low = service.call("reforge.advise", slot="Ring 1", text=RARE_RING.format(level=30, extra=""))
     assert [m["name"] for m in low["materials"] if m["usable"]] == ["Vermilion Gold"]

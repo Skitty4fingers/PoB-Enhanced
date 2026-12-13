@@ -95,7 +95,8 @@ to see missing and extra passives, skill and support gaps, gear notes, and the g
 point. The guide's untaken nodes are outlined on the tree.
 
 **Your character, kept in sync.** Import a share code, a pobb.in / pastebin / poe.ninja / Maxroll / poe2db / Rentry
-link, or a **poe.ninja character page** (ladder or profile). The **Update** button re-imports it later and keeps your
+link, or your **poe.ninja character** with one click on a bookmark (Import shows how; it runs in
+your browser, because poe.ninja doesn't open its character data to other apps). **Update** re-imports later and keeps your
 Config settings. Item art (GGG's official icons, via poe.ninja) shows on items, slots and uniques.
 
 **Search everything.** Ctrl+K jumps to any tab, command, passive (the tree centres on it), item, gem, config option
@@ -184,8 +185,8 @@ Requires Python 3.10+, [uv](https://docs.astral.sh/uv/) and Node 22+. The PoE2 t
 
 ## Use it
 
-1. **Import** your character: paste a PoB share code, or your poe.ninja character URL
-   (`https://poe.ninja/poe2/profile/<account>/<league>/character/<name>`). Press **Update** whenever your character
+1. **Import** your character: paste a PoB share code, or set up the poe.ninja bookmark shown there
+   and press it on your character page. Press **Update** whenever your character
    changes.
 2. **Tree**: follow the advisor's NEXT and MOVE markers, or hover any node for its stats and what-if deltas.
 3. **Upgrades**: start with **Check item** before buying anything, then work through Gear, Jewels, Sockets, Gems

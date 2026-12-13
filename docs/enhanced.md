@@ -210,6 +210,7 @@ change the build. This lets an agent measure a change before applying it.
 ```
 GET  /api/build                 overview (info, stats, skills, items, non-default config)
 POST /api/build/import          {source}  share code | pobb.in/pastebin/poe.ninja link | XML
+POST /api/build/import-page     {link, code, skills, weapons}  a poe.ninja character sent by the import bookmark
 POST /api/build/new             {className, ascendancy, level}
 GET  /api/build/export          {code, xml}
 GET  /api/stats?keys=TotalDPS   raw output
@@ -344,8 +345,12 @@ Everything is measured in your build by PoB (Balanced = DPS% + EHP%, or Damage /
 - **Shop**: every unique in PoB's database that fits a slot, measured in your build, with poe.ninja prices for the
   chosen league, a budget filter, best gain per divine, and trade links.
 
-Import a **poe.ninja character page** (`https://poe.ninja/poe2/builds/<league>/character/<account>/<name>`) or any
-build link and the header's **Update** button re-imports it later, keeping your Config tab settings.
+Import any build link and the header's **Update** button re-imports it later, keeping your Config tab settings.
+
+A **poe.ninja character** (`https://poe.ninja/poe2/profile/<account>/<league>/character/<name>`) comes in through a
+bookmark shown in the Import dialog. It runs in the user's browser on the open character page, reads what the page shows
+and opens PoB-Enhanced with it after the `#`; the user confirms before anything is replaced. The server doesn't contact
+poe.ninja for it, because poe.ninja keeps its character API for its own site.
 
 ## CLI
 

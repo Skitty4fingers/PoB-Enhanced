@@ -2,22 +2,36 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useBuildMutation, useClasses } from "../api/hooks";
+import { profileCharacter } from "../api/ninja";
 import type { BuildInfo } from "../api/types";
 import { ErrorText } from "./ErrorText";
 import { Modal } from "./Modal";
+import { NinjaSteps } from "./NinjaImport";
 import { ReplacesNote } from "./WorkspaceControls";
 
-export function ImportDialog({ info, onClose }: { info?: BuildInfo; onClose: () => void }) {
-  const [source, setSource] = useState("");
+export function ImportDialog({ info, link, onClose }: { info?: BuildInfo; link?: string; onClose: () => void }) {
+  const [source, setSource] = useState(link ?? "");
+  const ninja = profileCharacter(source) !== null;
   const m = useBuildMutation((s: string) => api.post<BuildInfo>("/build/import", { source: s }));
   return (
     <Modal title="Import build" onClose={onClose}>
-      <label className="label">Share code, XML, or a link: pobb.in, pastebin, Maxroll, poe2db, Rentry, a poe.ninja paste or a poe.ninja character page. Links can be re-imported later with Update.</label>
+      <label className="label">Share code, XML, or a link: pobb.in, pastebin, Maxroll, poe2db, Rentry or a poe.ninja paste. Links can be re-imported later with Update.</label>
       <textarea className="input mt-1.5 h-40 font-mono text-xs" value={source} onChange={(e) => setSource(e.target.value)} autoFocus />
+      {ninja ? (
+        <div className="mt-3 rounded border border-gold/40 p-3">
+          <p className="text-sm text-ink-200">poe.ninja only lets your browser read character pages, so import this one with a bookmark:</p>
+          <NinjaSteps link={source} />
+        </div>
+      ) : (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer text-ink-200">Import your character from poe.ninja</summary>
+          <NinjaSteps />
+        </details>
+      )}
       <ReplacesNote info={info} />
       <ErrorText error={m.error} />
       <div className="mt-3 flex justify-end">
-        <button className="btn btn-primary" disabled={!source.trim() || m.isPending} onClick={() => m.mutate(source, { onSuccess: onClose })}>
+        <button className="btn btn-primary" disabled={!source.trim() || ninja || m.isPending} onClick={() => m.mutate(source, { onSuccess: onClose })}>
           {m.isPending ? "Importing…" : "Import"}
         </button>
       </div>

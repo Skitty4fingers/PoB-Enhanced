@@ -64,7 +64,8 @@ const SECTIONS: Section[] = [
         <Steps
           items={[
             <>The button next to the logo shows the <Term>character and workspace</Term> you&apos;re working on. Click it to switch, or to start a new workspace for another character.</>,
-            <>Press <Term>Import</Term> (top right) and paste a PoB share code, a link (pobb.in, pastebin, Maxroll, poe2db, Rentry), or your <Term>poe.ninja character page</Term> (<Kbd>poe.ninja/poe2/profile/&lt;account&gt;/&lt;league&gt;/character/&lt;name&gt;</Kbd>).</>,
+            <>Press <Term>Import</Term> (top right) and paste a PoB share code, a link (pobb.in, pastebin, Maxroll, poe2db, Rentry), or XML.</>,
+            <>For a <Term>poe.ninja character</Term>, Import has a bookmark to drag to your bookmarks bar once. Press it on your character page and the character comes here with its gear, skills and weapons. <Term>Update</Term> takes you back to that page.</>,
             <>Check the <Term>summary card</Term> in the sidebar: DPS, EHP and your resources (Mana, Spirit, Rage, Runic Ward).</>,
             <>Set the <Term>Config</Term> tab to how you actually play (enemy conditions, buffs, charges). It changes every number.</>,
             <>Follow the <Term>Tree</Term> advisor for passive points, and use <Term>Upgrades</Term> before you spend currency.</>,
