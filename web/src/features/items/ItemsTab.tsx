@@ -46,15 +46,20 @@ function ItemWorkbench() {
   const [text, setText] = useState("");
   const [slot, setSlot] = useState("");
   const parsed = useMutation({ mutationFn: (t: string) => api.post<Item & { primarySlot: string }>("/items/parse", { text: t }) });
-  const compare = useMutation({ mutationFn: () => api.post<Comparison>("/items/compare", { text, slot: slot || null }) });
+  const compare = useMutation({ mutationFn: (into: string) => api.post<Comparison>("/items/compare", { text, slot: into }) });
   // Full verdict: every damage skill (totems counted), Spirit/totems, requirements and skills the swap removes.
   const check = useMutation({ mutationFn: () => api.post<ItemCheck>("/items/check", { text, slot: slot || null }) });
-  const equip = useBuildMutation(() => api.post("/items/equip", { text, slot: slot || null }));
+  // The slot being looked at: the check's pick (the ring worth replacing), or the other ring when clicked.
+  const [shown, setShown] = useState<ItemCheck | null>(null);
+  const into = shown?.slot || slot;
+  const equip = useBuildMutation(() => api.post("/items/equip", { text, slot: into || null }));
 
+  const reset = () => { parsed.reset(); compare.reset(); check.reset(); setShown(null); };
+  const show = (c: ItemCheck) => { setShown(c); compare.mutate(c.slot); };
   const run = () => {
+    reset();
     parsed.mutate(text);
-    compare.mutate();
-    check.mutate();
+    check.mutate(undefined, { onSuccess: show });
   };
 
   return (
@@ -62,29 +67,29 @@ function ItemWorkbench() {
       <h3 className="label mb-2">Item workbench</h3>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
-          <UniqueSearch onPick={(t) => { setText(t); parsed.reset(); compare.reset(); check.reset(); }} />
+          <UniqueSearch onPick={(t) => { setText(t); reset(); }} />
           <textarea
             className="input h-56 font-mono text-xs"
             placeholder="Paste an item copied from the game (Ctrl+C on the item) or from Path of Building…"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); reset(); }}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input w-auto" value={slot} onChange={(e) => setSlot(e.target.value)}>
+            <select className="input w-auto" value={slot} onChange={(e) => { setSlot(e.target.value); reset(); }}>
               <option value="">Auto slot</option>
               {slots.data?.filter((s) => !/Socket/.test(s)).map((s) => <option key={s}>{s}</option>)}
             </select>
-            <button className="btn" disabled={!text.trim() || compare.isPending} onClick={run}><Scale size={14} /> Check / compare</button>
+            <button className="btn" disabled={!text.trim() || check.isPending || compare.isPending} onClick={run}><Scale size={14} /> Check / compare</button>
             <button className="btn btn-primary" disabled={!text.trim() || equip.isPending}
-              onClick={() => (!check.data?.warnings.length || confirm(`This item has warnings:\n\n${check.data.warnings.join("\n")}\n\nEquip anyway?`)) && equip.mutate(undefined, { onSuccess: () => { compare.reset(); check.reset(); } })}>
-              Equip
+              onClick={() => (!shown?.warnings.length || confirm(`This item has warnings:\n\n${shown.warnings.join("\n")}\n\nEquip anyway?`)) && equip.mutate(undefined, { onSuccess: reset })}>
+              {into ? `Equip in ${into}` : "Equip"}
             </button>
           </div>
           <ErrorText error={parsed.error ?? compare.error ?? check.error ?? equip.error} />
         </div>
         <div className="space-y-3">
           {check.isPending && <p className="text-sm text-ink-400">Checking every skill, Spirit and totems…</p>}
-          {check.data && <ItemVerdict check={check.data} />}
+          {check.data && <ItemVerdict check={check.data} onSlot={show} />}
           {parsed.data && <div className="rounded-md border border-ink-700 bg-ink-900 p-3"><ItemCard item={parsed.data} /></div>}
           {compare.data && (
             <div>

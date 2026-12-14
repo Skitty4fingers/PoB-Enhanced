@@ -302,7 +302,9 @@ def list_item_slots() -> list[str]:
 @tool(READ)
 def compare_item(
     item_text: Annotated[str, Field(description="Item text as copied from the game (Ctrl+C) or PoB")],
-    slot: Annotated[str | None, Field(description="Slot to compare against; defaults to the item's slot")] = None,
+    slot: Annotated[
+        str | None, Field(description="Slot to compare against; default: the item's slot, for rings the best one")
+    ] = None,
 ) -> dict[str, Any]:
     """What-if: stat changes if this item replaced the one in the slot. Does not modify the build."""
     return svc().call("stats.compare_item", text=item_text, slot=slot)
@@ -310,7 +312,7 @@ def compare_item(
 
 @tool(WRITE)
 def equip_item(item_text: str, slot: str | None = None) -> dict[str, Any]:
-    """Equip an item from its text. Defaults to the item's natural slot."""
+    """Equip an item from its text. Defaults to the item's natural slot; a ring goes where check_item recommends."""
     return svc().call("items.equip", text=item_text, slot=slot)
 
 
@@ -734,7 +736,8 @@ def check_item(
     slot: Annotated[str | None, Field(description="Slot to test (default: wherever it does best)")] = None,
 ) -> dict[str, Any]:
     """Check before you buy: upgrade/sidegrade/downgrade verdict with reasons, each damage skill's DPS counting
-    totems, Spirit and totems before/after, defences and attribute requirements. Use before any purchase advice."""
+    totems, Spirit and totems before/after, defences and attribute requirements. Use before any purchase advice.
+    Rings are checked in every ring slot: `advice` says which ring to replace, if any, `slots` has each result."""
     return svc().check_item(text, slot)
 
 

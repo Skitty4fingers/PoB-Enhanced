@@ -88,12 +88,72 @@ function ExplainPanel({ check, group }: { check: ItemCheck; group: number }) {
   );
 }
 
-/** "Check before you buy" result: verdict, warnings (Spirit, totems, requirements, lost skills), every damage skill. */
-export function ItemVerdict({ check }: { check: ItemCheck }) {
+const changed = (v: { before: number; after: number }) => Math.round(v.before) !== Math.round(v.after);
+const tone = (v: number) => (v > 0.05 ? "text-good" : v < -0.05 ? "text-bad" : "text-ink-400");
+
+/** The ring slots side by side: what the new ring would do in each, on the same rows so they can be read across. */
+function SlotChoice({ check, selected, onSelect }: { check: ItemCheck; selected: string; onSelect: (c: ItemCheck) => void }) {
+  const slots = check.slots ?? [];
+  const keys = Object.keys(DEFENCE_LABELS).filter((k) => k !== "TotalEHP" && slots.some((s) => s.defence[k] && changed(s.defence[k])));
+  const spirit = slots.some((s) => s.budget.after.spirit !== s.budget.before.spirit);
+  return (
+    <div className="space-y-2">
+      {check.advice && <p className="text-sm font-semibold text-ink-200">{check.advice}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {slots.map((s) => {
+          const st = STYLE[s.verdict];
+          const active = s.slot === selected;
+          const diffs = keys.map((k) => ({ label: DEFENCE_LABELS[k], v: s.defence[k] }));
+          if (spirit) diffs.push({ label: "Spirit", v: { before: s.budget.before.spirit, after: s.budget.after.spirit } });
+          return (
+            <button key={s.slot} type="button" aria-pressed={active} onClick={() => onSelect(s)} title={`Show the full result for ${s.slot}`}
+              className={`flex flex-col rounded border p-2.5 text-left text-[13px] ${active ? "border-gold bg-ink-800" : "border-ink-700 bg-ink-850 hover:border-gold/50"}`}>
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="label">{s.slot}</span>
+                <span className={`flex items-center gap-1 font-semibold ${st.color}`}>{st.icon} {st.label}</span>
+              </span>
+              <span className="mt-1 text-ink-200">{s.replaces ? `Replaces ${s.replaces}` : "Empty now"}</span>
+              <span className="mt-1.5 block w-full space-y-0.5 tabular-nums">
+                <span className="flex justify-between"><span className="text-ink-400">DPS</span><span className={tone(s.dpsPercent)}>{signed(s.dpsPercent)}</span></span>
+                <span className="flex justify-between"><span className="text-ink-400">Effective HP</span><span className={tone(s.ehpPercent)}>{signed(s.ehpPercent)}</span></span>
+                {diffs.map(({ label, v }) => (
+                  <span key={label} className="flex justify-between">
+                    <span className="text-ink-400">{label}</span>
+                    <span className={changed(v) ? tone(v.after - v.before) : "text-ink-400"}>{changed(v) ? `${v.after > v.before ? "+" : ""}${fmtNum(v.after - v.before)}` : "same"}</span>
+                  </span>
+                ))}
+              </span>
+              {s.warnings.length > 0 && (
+                <span className="mt-1.5 flex items-center gap-1 text-bad"><AlertTriangle size={13} /> {s.warnings.length} warning{s.warnings.length === 1 ? "" : "s"}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** "Check before you buy" result. A ring is shown for every ring slot at once; `onSlot` reports the one looked at. */
+export function ItemVerdict({ check, onSlot }: { check: ItemCheck; onSlot?: (check: ItemCheck) => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [check]);
+  if (!check.slots || check.slots.length < 2) return <SlotVerdict check={check} />;
+  const shown = check.slots.find((s) => s.slot === (picked ?? check.slot)) ?? check;
+  return (
+    <div className="space-y-2">
+      <SlotChoice check={check} selected={shown.slot} onSelect={(s) => { setPicked(s.slot); onSlot?.(s); }} />
+      <SlotVerdict key={shown.slot} check={{ ...shown, itemText: check.itemText }} />
+    </div>
+  );
+}
+
+/** One slot's verdict, warnings (Spirit, totems, requirements, lost skills) and every damage skill. */
+function SlotVerdict({ check }: { check: ItemCheck }) {
   const [open, setOpen] = useState<number | null>(null);
   const canExplain = !!check.itemText;
   const st = STYLE[check.verdict];
-  const changedDefence = Object.entries(check.defence).filter(([, v]) => Math.round(v.before) !== Math.round(v.after));
+  const changedDefence = Object.entries(check.defence).filter(([, v]) => changed(v));
   return (
     <div className={`rounded border border-ink-700 border-l-4 ${st.border} bg-ink-850 p-3 text-sm`}>
       <div className={`flex items-center gap-2 font-semibold ${st.color}`}>

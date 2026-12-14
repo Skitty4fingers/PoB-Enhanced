@@ -177,7 +177,7 @@ function M.compare_nodes(params)
 	return { unread = require("pobapi.unread").nodes(touched), pointDelta = pointDelta, changes = diff(baseOutput, newOutput), budget = require("pobapi.api.budget")._compare(baseOutput, newOutput) }
 end
 
--- What-if for an item. Slot defaults to the item's primary slot.
+-- What-if for an item. Slot defaults to the item's primary slot, for rings to the one worth replacing.
 function M.compare_item(params)
 	local text = util.require(params, "text", "string")
 	local b = session.build()
@@ -187,7 +187,7 @@ function M.compare_item(params)
 	end
 	item:NormaliseQuality()
 	item:BuildModList()
-	local slot = params.slot or item:GetPrimarySlot()
+	local slot = params.slot or require("pobapi.api.budget")._defaultSlot(item, text)
 	if not b.itemsTab.slots[slot] then
 		util.fail("Unknown slot: " .. tostring(slot))
 	end

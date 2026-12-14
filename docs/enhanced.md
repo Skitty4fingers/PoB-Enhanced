@@ -329,7 +329,8 @@ Spirit, Rage, Runic Ward) with net regen against the main skill's cost per secon
 the Spirit needed for the next one. Totems are counted for Spirit even when another skill is the main skill. **Check item**
 (Upgrades tab, Items tab, `check_item`) gives an upgrade/sidegrade/downgrade verdict with warnings for lost totems,
 Spirit shortfalls, attribute requirements and removed skills, and each damage skill measured separately. The Items
-tab asks for confirmation before equipping an item that has warnings.
+tab asks for confirmation before equipping an item that has warnings. A ring is checked in every ring slot at once, with
+the results side by side and a line saying which ring to replace, if any (`slots`, `recommended`, `advice`).
 
 ## Upgrades tab
 

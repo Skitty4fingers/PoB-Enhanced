@@ -358,60 +358,82 @@ local function slotFor(b, item, wanted)
 		util.fail(("No slot for %s items (%s)"):format(tostring(item.type), tostring(primary)))
 	end
 	if primary == "Ring 1" then
-		return { "Ring 1", "Ring 2" }
+		return M._ringSlots(b)
 	end
 	return { primary }
 end
 
 M._slotFor = slotFor
 
--- "Check before you buy": every damage skill (counting totems), Spirit/totems, defences, requirements, verdict.
-function M.check_item(params)
-	local b = session.build()
-	local item = new("Item"):Item(util.require(params, "text", "string"))
-	if not item.base then
-		util.fail("Could not parse item (unknown base type)")
+-- Ring slots the character has: two, or three with "+1 Ring Slot".
+function M._ringSlots(b)
+	local res = { "Ring 1", "Ring 2" }
+	local env = b.calcsTab.mainEnv
+	if b.itemsTab.slots["Ring 3"] and env and env.modDB and env.modDB:Flag(nil, "AdditionalRingSlot") then
+		res[3] = "Ring 3"
 	end
-	item:NormaliseQuality()
-	item:BuildModList()
-	local ctx = M._context(b)
-	local calcFunc, baseOutput = M._calculator(b)
+	return res
+end
 
-	-- Pick the slot where it does best (e.g. the weaker ring, the weakest jewel).
-	local best
-	for _, slotName in ipairs(slotFor(b, item, params.slot)) do
-		local out = calcFunc({ repSlotName = slotName, repItem = item })
-		local cmp = M._compare(baseOutput, out, ctx)
-		local score = cmp.effectiveBefore > 0 and (cmp.effectiveAfter / cmp.effectiveBefore - 1) or 0
-		score = score + ((baseOutput.TotalEHP or 0) > 0 and ((out.TotalEHP or 0) / baseOutput.TotalEHP - 1) or 0)
-		if not best or score > best.score then
-			best = { slot = slotName, out = out, cmp = cmp, score = score }
-		end
+-- The slot an item goes into when none is named: for rings the one check_item recommends, not always Ring 1.
+function M._defaultSlot(item, text)
+	if item.type == "Ring" then
+		return M.check_item({ text = text }).slot
 	end
-	if not best then
-		util.fail("This item doesn't fit any of your slots")
+	return item:GetPrimarySlot()
+end
+
+local VERDICT_RANK = { upgrade = 1, sidegrade = 2, downgrade = 3 }
+
+-- Which ring to replace, or none, in one sentence. `ranked` holds one result per ring slot, best first.
+local function ringAdvice(ranked)
+	local function label(r)
+		return r.replaces and ("%s (%s)"):format(r.slot, r.replaces) or (r.slot .. " (empty)")
 	end
-	local out, cmp = best.out, best.cmp
+	local best = ranked[1]
+	local numbers = ("%+.1f%% DPS, %+.1f%% effective HP"):format(best.dpsPercent, best.ehpPercent)
+	if #best.warnings > 0 then
+		numbers = numbers .. " (read the warnings first)"
+	end
+	if best.verdict == "downgrade" or (best.replaces and best.dpsPercent + best.ehpPercent < 0.05) then
+		return ("Keep the rings you have. The better slot for this one would be %s: %s."):format(label(best), numbers)
+	elseif not best.replaces then
+		return ("Put it in %s, which is empty: %s."):format(best.slot, numbers)
+	elseif best.verdict == "sidegrade" then
+		return ("No clear gain in any ring slot. The better one would be %s: %s."):format(label(best), numbers)
+	end
+	local keep, also = { }, false
+	for i = 2, #ranked do
+		keep[#keep + 1] = label(ranked[i])
+		also = also or ranked[i].verdict == "upgrade"
+	end
+	return ("Replace %s: %s. Keep %s%s."):format(label(best), numbers, table.concat(keep, " and "),
+		also and ", where it would gain less" or "")
+end
+
+-- The full check of `item` in one slot. `calc` holds what every slot of the same check shares.
+local function checkSlot(b, item, slotName, calc)
+	local ctx, calcFunc, baseOutput = calc.ctx, calc.calcFunc, calc.baseOutput
+	local out = calcFunc({ repSlotName = slotName, repItem = item })
+	local cmp = M._compare(baseOutput, out, ctx)
 	-- nil for an empty socket or slot (selItemId is 0 then).
-	local current = b.itemsTab.items[b.itemsTab.slots[best.slot].selItemId]
-
-	-- Mod lines PoB can't parse (flavour text, unsupported mods): reported, never fatal, and not counted in the numbers.
-	local unsupported = util.array()
-	for _, line in ipairs(require("pobapi.api.items").describe(item, true).mods) do
-		if not line.supported then
-			unsupported[#unsupported + 1] = line.text
-		end
-	end
+	local current = b.itemsTab.items[b.itemsTab.slots[slotName].selItemId]
 
 	-- Each damage skill, measured as the main skill, with its totems counted.
 	local skills = util.array()
 	for gi, group in ipairs(b.skillsTab.socketGroupList) do
 		if group.enabled ~= false and group.displaySkillList and group.displaySkillList[1] then
-			local before = calcFunc({ mainSocketGroup = gi })
-			local after = calcFunc({ mainSocketGroup = gi, repSlotName = best.slot, repItem = item })
-			local sb, sa = M._summarize(before, ctx, gi), M._summarize(after, ctx, gi)
-			local eb, ea = M._effectiveDps(before, sb), M._effectiveDps(after, sa)
-			local lost = group.sourceItem and group.slot == best.slot and not M._itemGrants(item, group)
+			local now = calc.before[gi]
+			if not now then
+				local before = calcFunc({ mainSocketGroup = gi })
+				now = { summary = M._summarize(before, ctx, gi) }
+				now.dps = M._effectiveDps(before, now.summary)
+				calc.before[gi] = now
+			end
+			local after = calcFunc({ mainSocketGroup = gi, repSlotName = slotName, repItem = item })
+			local sb, sa = now.summary, M._summarize(after, ctx, gi)
+			local eb, ea = now.dps, M._effectiveDps(after, sa)
+			local lost = group.sourceItem and group.slot == slotName and not M._itemGrants(item, group)
 			if lost then
 				ea = 0
 			end
@@ -444,7 +466,7 @@ function M.check_item(params)
 
 	local lostSkills = util.array()
 	for _, group in ipairs(b.skillsTab.socketGroupList) do
-		if group.sourceItem and group.slot == best.slot and group.enabled ~= false and group.displaySkillList and group.displaySkillList[1] and not M._itemGrants(item, group) then
+		if group.sourceItem and group.slot == slotName and group.enabled ~= false and group.displaySkillList and group.displaySkillList[1] and not M._itemGrants(item, group) then
 			local ge = group.displaySkillList[1].activeEffect.grantedEffect
 			lostSkills[#lostSkills + 1] = ge and ge.name or "?"
 		end
@@ -483,18 +505,88 @@ function M.check_item(params)
 	end
 	return {
 		item = item.name,
-		slot = best.slot,
+		slot = slotName,
 		replaces = current and current.name or nil,
 		verdict = verdict,
+		dpsPercent = dpsPct,
+		ehpPercent = ehpPct,
 		reasons = reasons,
 		warnings = cmp.warnings,
-		unsupported = unsupported,
+		unsupported = calc.unsupported,
 		budget = { before = cmp.before, after = cmp.after },
 		lostSkills = lostSkills,
 		skills = skills,
 		defence = defence,
 		caveat = "PoB's calculation for your current Config settings. Skills the new item grants are not counted until it is equipped; skills the replaced item granted are removed.",
 	}
+end
+
+-- "Check before you buy": every damage skill (counting totems), Spirit/totems, defences, requirements, verdict.
+-- A ring is checked in every ring slot: `slots` has the full result for each, `recommended` is the slot it does best
+-- in and `advice` says which ring to replace, if any. The top level describes `slot` when given, else the best one.
+function M.check_item(params)
+	local b = session.build()
+	local item = new("Item"):Item(util.require(params, "text", "string"))
+	if not item.base then
+		util.fail("Could not parse item (unknown base type)")
+	end
+	item:NormaliseQuality()
+	item:BuildModList()
+	local calc = { ctx = M._context(b), before = { }, unsupported = util.array() }
+	calc.calcFunc, calc.baseOutput = M._calculator(b)
+
+	-- Mod lines PoB can't parse (flavour text, unsupported mods): reported, never fatal, and not counted in the numbers.
+	for _, line in ipairs(require("pobapi.api.items").describe(item, true).mods) do
+		if not line.supported then
+			calc.unsupported[#calc.unsupported + 1] = line.text
+		end
+	end
+
+	local names = slotFor(b, item, params.slot)
+	if item.type == "Ring" and names[1]:match("^Ring %d$") then
+		local results, ranked, picked = util.array(), { }, nil
+		for i, slotName in ipairs(M._ringSlots(b)) do
+			local r = checkSlot(b, item, slotName, calc)
+			results[i], ranked[i] = r, r
+			if slotName == params.slot then picked = r end
+		end
+		table.sort(ranked, function(x, y)
+			if x.verdict ~= y.verdict then
+				return VERDICT_RANK[x.verdict] < VERDICT_RANK[y.verdict]
+			end
+			local nx, ny = x.dpsPercent + x.ehpPercent, y.dpsPercent + y.ehpPercent
+			if nx ~= ny then
+				return nx > ny
+			elseif (x.replaces == nil) ~= (y.replaces == nil) then
+				return x.replaces == nil -- an empty slot costs nothing
+			end
+			return x.slot < y.slot
+		end)
+		local res = { }
+		for k, v in pairs(picked or ranked[1]) do res[k] = v end
+		res.slots, res.recommended, res.advice = results, ranked[1].slot, ringAdvice(ranked)
+		return res
+	end
+
+	-- Pick the slot where it does best (e.g. the weakest jewel).
+	local best, bestScore
+	for _, slotName in ipairs(names) do
+		local score = 0
+		if #names > 1 then
+			local out = calc.calcFunc({ repSlotName = slotName, repItem = item })
+			local cmp = M._compare(calc.baseOutput, out, calc.ctx)
+			score = cmp.effectiveBefore > 0 and (cmp.effectiveAfter / cmp.effectiveBefore - 1) or 0
+			local ehp = calc.baseOutput.TotalEHP or 0
+			score = score + (ehp > 0 and ((out.TotalEHP or 0) / ehp - 1) or 0)
+		end
+		if not best or score > bestScore then
+			best, bestScore = slotName, score
+		end
+	end
+	if not best then
+		util.fail("This item doesn't fit any of your slots")
+	end
+	return checkSlot(b, item, best, calc)
 end
 
 -- Why does the item change a skill's damage? Which mod lines of the current item carry it, which lines of the new item

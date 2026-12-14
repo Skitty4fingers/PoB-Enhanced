@@ -98,10 +98,10 @@ function M.equip(params)
 	local text = util.require(params, "text", "string")
 	local b = session.build()
 	local itemsTab = b.itemsTab
-	parse(text) -- validate first for a clean error
+	local parsed = parse(text) -- validate first for a clean error
+	local slotName = params.slot or require("pobapi.api.budget")._defaultSlot(parsed, text)
 	itemsTab:CreateDisplayItemFromRaw(text, true)
 	local item = itemsTab.displayItem
-	local slotName = params.slot or item:GetPrimarySlot()
 	local slot = itemsTab.slots[slotName]
 	if not slot then
 		util.fail("Unknown slot: " .. tostring(slotName))

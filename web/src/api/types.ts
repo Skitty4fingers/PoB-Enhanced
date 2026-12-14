@@ -274,6 +274,13 @@ export interface ItemCheck {
   slot: string;
   replaces?: string;
   verdict: "upgrade" | "sidegrade" | "downgrade";
+  /** Main skill DPS (all totems) and effective HP, as the verdict counts them. */
+  dpsPercent: number;
+  ehpPercent: number;
+  /** Rings only: the result for every ring slot, the slot the ring does best in, and which ring to replace, if any. */
+  slots?: ItemCheck[];
+  recommended?: string;
+  advice?: string;
   reasons: string[];
   warnings: string[];
   budget: { before: BudgetSummary; after: BudgetSummary };

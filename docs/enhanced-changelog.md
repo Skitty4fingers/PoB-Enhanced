@@ -17,6 +17,9 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 - **Quest rewards come along from poe.ninja.** Its Path of Building code has them all switched off, so the bookmark now
   reads them from the page. Where the game doesn't report which reward you picked, the import asks, and remembers it for
   the next update. Rewards PoB doesn't list yet go into Custom modifiers. Bookmarks made before this need replacing.
+- **Ring checks look at both rings at once.** Checking a ring shows what it would do in each ring slot side by side and
+  says which one to replace, or to keep both. Equipping a ring without naming a slot, and the stat list under the check,
+  now use that slot instead of always Ring 1. `check_item` returns `slots`, `recommended` and `advice` for rings.
 - Custom modifiers can be seen and changed again after a reload, undo or restart, and stay when a character is updated.
 - A poe.ninja link that can't be read says what to do instead of showing a 404.
 - **Gem advice only suggests supports you can get.** PoB's data keeps supports that 1.0 removed (Bleed, Poison, Armour

@@ -512,6 +512,40 @@ Item Level: 80
 50% increased Spell Damage"""
 
 
+def ring(name, *mods):
+    return "\n".join(["Rarity: Rare", name, "Sapphire Ring", "--------", "Item Level: 80", "--------", *mods])
+
+
+def test_ring_check_looks_at_both_slots(witch):
+    strong = ring("Strong Band", "+150 to maximum Life", "40% increased Spell Damage")
+    weak = ring("Weak Band", "+10 to maximum Life")
+    new_ring = ring("New Band", "+100 to maximum Life")
+    # An empty ring slot costs nothing, so it is the one to fill, also when equipping without a slot.
+    witch.call("items.equip", text=strong, slot="Ring 1")
+    check = witch.check_item(new_ring)
+    assert check["recommended"] == "Ring 2" and "empty" in check["advice"]
+    assert witch.call("items.equip", text=weak)["slot"] == "Ring 2"
+
+    check = witch.check_item(new_ring)
+    assert [s["slot"] for s in check["slots"]] == ["Ring 1", "Ring 2"]
+    first, second = check["slots"]
+    assert "Strong Band" in first["replaces"] and first["verdict"] == "downgrade"
+    assert "Weak Band" in second["replaces"] and second["verdict"] == "upgrade"
+    assert check["slot"] == check["recommended"] == "Ring 2" and check["verdict"] == "upgrade"
+    assert check["advice"].startswith("Replace Ring 2 (Weak Band") and "Keep Ring 1 (Strong Band" in check["advice"]
+    assert witch.call("stats.compare_item", text=new_ring)["slot"] == "Ring 2"
+
+    # A named slot is the one described, with the better one still pointed out.
+    named = witch.check_item(new_ring, "Ring 1")
+    assert named["slot"] == "Ring 1" and named["verdict"] == "downgrade" and named["recommended"] == "Ring 2"
+    assert len(named["slots"]) == 2
+
+    # Worse than both: keep them.
+    assert witch.check_item(ring("Bad Band", "+1 to maximum Mana"))["advice"].startswith("Keep the rings you have")
+    # Only rings are compared across slots.
+    assert "slots" not in witch.check_item(WAND)
+
+
 def test_item_check_focus_goes_off_hand(witch):
     # Upstream maps a Focus to a "Focus" slot that does not exist.
     assert witch.check_item(FOCUS)["slot"] == "Weapon 2"
