@@ -6,6 +6,7 @@ import { useBuildMutation, useReference } from "../../api/hooks";
 import type { ImpactStep, ReferenceCompare, ReferenceImpact, ReferenceSummary } from "../../api/types";
 import { DeltaTable } from "../../components/DeltaTable";
 import { ErrorText } from "../../components/ErrorText";
+import { useAllocate } from "../tree/useAllocate";
 import { UnreadTag } from "../../components/Unread";
 
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -145,8 +146,7 @@ function Loaded({ summary }: { summary: ReferenceSummary }) {
     queryKey: ["reference-impact", level],
     queryFn: () => api.get<ReferenceImpact>(`/reference/impact${qs({ level, limit: 40 })}`),
   });
-  const allocate = useBuildMutation(({ ids, weaponSet }: { ids: number[]; weaponSet?: number }) =>
-    api.post("/tree/allocate", { ids, weapon_set: weaponSet ?? 0 }));
+  const allocation = useAllocate();
   const deallocate = useBuildMutation((ids: number[]) => api.post("/tree/deallocate", { ids }));
   const applyTree = useBuildMutation(() => api.post(`/reference/apply-tree${qs({ level })}`));
   const clear = async () => {
@@ -160,6 +160,7 @@ function Loaded({ summary }: { summary: ReferenceSummary }) {
 
   return (
     <div className="space-y-4 p-4">
+      {allocation.picker}
       <section className="panel flex flex-wrap items-start gap-3 p-4">
         <BookOpen className="mt-0.5 shrink-0 text-gold" size={20} />
         <div className="min-w-0 flex-1">
@@ -185,7 +186,7 @@ function Loaded({ summary }: { summary: ReferenceSummary }) {
           <button className="btn" onClick={() => void clear()} title="Remove reference"><Trash2 size={14} /></button>
         </div>
       </section>
-      <ErrorText error={compare.error ?? impact.error ?? allocate.error ?? deallocate.error ?? applyTree.error} />
+      <ErrorText error={compare.error ?? impact.error ?? allocation.error ?? deallocate.error ?? applyTree.error} />
 
       {c && (
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
@@ -240,7 +241,7 @@ function Loaded({ summary }: { summary: ReferenceSummary }) {
           rows={i?.steps ?? []}
           empty={impact.isLoading ? "Calculating…" : "You have every guide notable reachable from your tree."}
           action={(r) => (
-            <button className="btn" disabled={allocate.isPending} onClick={() => r.path && allocate.mutate({ ids: r.path, weaponSet: r.weaponSet })} title="Allocate this node and its path">
+            <button className="btn" disabled={allocation.isPending} onClick={(e) => r.path && allocation.allocate({ ids: r.path, weaponSet: r.weaponSet, at: { x: e.clientX, y: e.clientY } })} title="Allocate this node and its path">
               <Plus size={13} /> Allocate
             </button>
           )}

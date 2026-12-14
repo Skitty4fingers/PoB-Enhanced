@@ -14,6 +14,9 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   Break and more) and unreleased ones; these are no longer suggested or searchable, and are flagged when a build still
   uses one. Suggestions show the support's tier.
 - Skills whose damage PoB can't calculate, such as Herald of Ash, no longer get gains of millions of percent.
+- **The tree asks which attribute you took** instead of making every +5 attribute passive Strength, also for those on
+  the way to another passive and for the advisor's and guide's Allocate buttons. Click an allocated one to change or
+  refund it. `POST /api/tree/allocate` and the MCP tool `allocate_passives` take `attribute`.
 - `skills.add` can add gems to an existing group, such as supports for a skill an item grants.
 
 ## 0.2.4 (2026-12-12): Path of Exile 2 1.0

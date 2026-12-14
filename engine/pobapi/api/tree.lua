@@ -152,12 +152,79 @@ local function refusal(spec, node)
 	end
 end
 
+-- Set the +5 attribute of an attribute node.
+local function pickAttribute(spec, id, attribute)
+	local treeNode = id and spec.tree.nodes[id]
+	if not (treeNode and treeNode.isAttribute and treeNode.options) then
+		util.fail("Not an attribute node: " .. tostring(id))
+	end
+	local index
+	for i, option in ipairs(treeNode.options) do
+		if (option.dn or option.name) == attribute then
+			index = i
+		end
+	end
+	if not index then
+		util.fail("Unknown attribute: " .. tostring(attribute))
+	end
+	-- Some options (0.5's Oracle extras) only exist while the node that unlocks them is allocated.
+	if not spec:IsUnlockedAttributeForNodeId(id, attribute) then
+		util.fail(tostring(attribute) .. " is not unlocked on this attribute node")
+	end
+	spec:SwitchAttributeNode(id, index)
+	spec:ReplaceNode(spec.nodes[id], spec.hashOverrides[id])
+end
+
+-- The attribute nodes that allocating `ids` would take, and what can be picked on them. PoB makes them all Strength
+-- unless told otherwise, so the UI asks first. For one allocated attribute node: that node and its `current` pick.
+function M.attribute_path(params)
+	local spec, list = eachNode(params)
+	local nodes, taken, current = util.array(), { }, nil
+	local function take(node)
+		if not taken[node] then
+			taken[node] = true
+			if node.isAttribute and not node.alloc then
+				nodes[#nodes + 1] = node.id
+			end
+		end
+	end
+	for _, node in ipairs(list) do
+		local adjacent = false
+		for _, other in ipairs(node.linked or { }) do
+			adjacent = adjacent or taken[other]
+		end
+		for _, pathNode in ipairs(not node.alloc and not adjacent and node.path or { }) do
+			take(pathNode)
+		end
+		if node.path and not node.alloc then
+			take(node)
+		end
+	end
+	if #list == 1 and list[1].alloc and list[1].isAttribute then
+		nodes[1], current = list[1].id, list[1].dn
+	end
+	local options = util.array()
+	if nodes[1] then
+		local output = session.build().calcsTab.mainOutput
+		for _, name in ipairs(spec:GetUnlockedAttributeListForNodeId(nodes[1])) do
+			local short = name:sub(1, 3)
+			options[#options + 1] = { name = name, value = output[short], required = output["Req" .. short] }
+		end
+	end
+	return { nodes = nodes, options = options, current = current }
+end
+
+-- params.attribute: what every attribute node on the way becomes (PoB's default is Strength).
 -- params.weaponSet: 1, 2 (or 3 with "Gain an additional Weapon Set") spends weapon set points; default normal points.
 function M.allocate(params)
 	local spec, list = eachNode(params)
 	local weaponSet = tonumber(params.weaponSet) or 0
 	if weaponSet > session.build().itemsTab:GetWeaponSetCount() then
 		util.fail("This build has no weapon set " .. weaponSet)
+	end
+	local had = { }
+	for id in pairs(spec.allocNodes) do
+		had[id] = true
 	end
 	local failed = util.array()
 	local prevMode = spec.allocMode
@@ -179,6 +246,17 @@ function M.allocate(params)
 		end
 	end
 	spec.allocMode = prevMode
+	if params.attribute then
+		local added = { }
+		for id, node in pairs(spec.allocNodes) do
+			if not had[id] and node.isAttribute then
+				added[#added + 1] = id
+			end
+		end
+		for _, id in ipairs(added) do
+			pickAttribute(spec, id, params.attribute)
+		end
+	end
 	session.recalc()
 	local res = M.get()
 	res.failed = failed
@@ -343,26 +421,7 @@ end
 function M.set_attributes(params)
 	local spec = session.build().spec
 	for _, change in ipairs(util.require(params, "changes", "table")) do
-		local id = tonumber(change.id)
-		local treeNode = id and spec.tree.nodes[id]
-		if not (treeNode and treeNode.isAttribute and treeNode.options) then
-			util.fail("Not an attribute node: " .. tostring(change.id))
-		end
-		local index
-		for i, option in ipairs(treeNode.options) do
-			if (option.dn or option.name) == change.attribute then
-				index = i
-			end
-		end
-		if not index then
-			util.fail("Unknown attribute: " .. tostring(change.attribute))
-		end
-		-- Some options (0.5's Oracle extras) only exist while the node that unlocks them is allocated.
-		if not spec:IsUnlockedAttributeForNodeId(id, change.attribute) then
-			util.fail(tostring(change.attribute) .. " is not unlocked on this attribute node")
-		end
-		spec:SwitchAttributeNode(id, index)
-		spec:ReplaceNode(spec.nodes[id], spec.hashOverrides[id])
+		pickAttribute(spec, tonumber(change.id), change.attribute)
 	end
 	session.recalc()
 	return M.get()

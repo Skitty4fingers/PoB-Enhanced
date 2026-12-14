@@ -377,10 +377,16 @@ def allocate_passives(
     weapon_set: Annotated[
         int, Field(ge=0, le=3, description="0 normal points, 1 or 2 weapon set points (3 if the build has a third set)")
     ] = 0,
+    attribute: Annotated[
+        str | None,
+        Field(
+            description="Strength, Dexterity or Intelligence for the +5 attribute nodes on the way (default Strength)"
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     """Allocate nodes, pathing through the shortest route. Unreachable ids are listed in 'failed'.
     Use the weaponSet that get_advice reports for a step."""
-    return svc().call("tree.allocate", ids=ids, weaponSet=weapon_set)
+    return svc().call("tree.allocate", ids=ids, weaponSet=weapon_set, attribute=attribute)
 
 
 @tool(WRITE)

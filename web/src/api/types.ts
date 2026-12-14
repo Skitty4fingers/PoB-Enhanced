@@ -569,6 +569,14 @@ export interface AdviceRefund extends ImpactSummary {
   unread?: UnreadNode[];
 }
 
+/** The +5 attribute nodes an allocation would take, and what can be picked on them. */
+export interface AttributePath {
+  nodes: number[];
+  options: { name: string; value?: number; required?: number }[];
+  /** The pick of the one allocated attribute node asked about. */
+  current?: string;
+}
+
 export interface AttributeAdvice {
   id: number;
   current: string;

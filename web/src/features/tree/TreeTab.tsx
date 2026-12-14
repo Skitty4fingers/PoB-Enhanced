@@ -10,6 +10,7 @@ import { ErrorText } from "../../components/ErrorText";
 import { Modal } from "../../components/Modal";
 import { AdvisorPanel } from "./AdvisorPanel";
 import { TreeArt } from "./art";
+import { useAllocate } from "./useAllocate";
 import { draw, fitView, hitTest, type AdviceMarks, type View } from "./renderer";
 
 function useDebounced<T>(value: T, ms: number) {
@@ -204,9 +205,8 @@ export function TreeTab() {
   });
   const highlighted = useMemo(() => new Set(debounced.length >= 2 ? search.data?.map((n) => n.id) : []), [search.data, debounced]);
 
-  const toggle = useBuildMutation((n: { id: number; alloc: boolean }) =>
-    api.post<{ failedReasons?: Record<string, string> }>(n.alloc ? "/tree/deallocate" : "/tree/allocate", { ids: [n.id] }),
-  );
+  const refund = useBuildMutation((id: number) => api.post("/tree/deallocate", { ids: [id] }));
+  const allocation = useAllocate();
   const reset = useBuildMutation(() => api.post("/tree/reset"));
 
   const render = useCallback(() => {
@@ -297,14 +297,18 @@ export function TreeTab() {
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved && hover && !toggle.isPending) {
+    if (d && !d.moved && hover && !refund.isPending && !allocation.isPending) {
       const [sx, sy] = pos(e);
       const node = hitTest(layout.data!, viewRef.current!, sx, sy);
       if (!node || node.type === "AscendClassStart") return;
       const alloc = allocated.has(node.id);
+      const at = { x: e.clientX, y: e.clientY };
       if (node.choices && alloc) setChoosing(node.id);
+      else if (node.options && alloc) allocation.edit(node.id, at);
+      else if (alloc) refund.mutate(node.id);
       // Allocating a choice passive picks its first effect, so ask straight away.
-      else toggle.mutate({ id: node.id, alloc }, { onSuccess: () => node.choices && setChoosing(node.id) });
+      else allocation.allocate({ ids: [node.id], at, done: () => node.choices && setChoosing(node.id) });
+      if (node.options) setHover(null);
     }
   };
 
@@ -353,9 +357,9 @@ export function TreeTab() {
           <button className="btn" onClick={() => confirm("Reset all passive allocations?") && reset.mutate(undefined)}><RotateCcw size={14} /> Reset</button>
         </div>
       </div>
-      <ErrorText error={toggle.error ?? layout.error} />
-      {toggle.data?.failedReasons && (
-        <p className="px-3 py-1 text-sm text-bad">{Object.values(toggle.data.failedReasons).join(" ")}</p>
+      <ErrorText error={refund.error ?? allocation.error ?? layout.error} />
+      {allocation.failedReasons && (
+        <p className="px-3 py-1 text-sm text-bad">{Object.values(allocation.failedReasons).join(" ")}</p>
       )}
       <div className="flex min-h-0 flex-1">
         <div ref={wrapRef} className="relative min-w-0 flex-1 overflow-hidden bg-ink-950">
@@ -399,8 +403,9 @@ export function TreeTab() {
       </div>
       {choosing !== null && allocated.has(choosing) && byId.get(choosing) && (
         <ChoiceDialog node={byId.get(choosing)!} picked={layout.data?.choices?.[String(choosing)]} onClose={() => setChoosing(null)}
-          onRemove={() => { toggle.mutate({ id: choosing, alloc: true }); setChoosing(null); }} />
+          onRemove={() => { refund.mutate(choosing); setChoosing(null); }} />
       )}
+      {allocation.picker}
       {showUrl && <TreeUrlDialog onClose={() => setShowUrl(false)} />}
     </div>
   );

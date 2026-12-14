@@ -751,6 +751,27 @@ def test_gem_advice_skips_removed_supports_and_uncalculated_skills(service):
     assert "Open Wound" in {g["name"] for g in service.call("data.gems", query="wound", support=True)}
 
 
+def test_allocating_attribute_nodes_takes_the_chosen_attribute(witch):
+    nodes = witch.call("tree.search", query="Attribute", includeMinor=True, limit=400)
+    far = min((n for n in nodes if n.get("isAttribute") and n.get("pathLength", 0) > 3), key=lambda n: n["pathLength"])
+    path = witch.call("tree.attribute_path", ids=[far["id"]])
+    assert far["id"] in path["nodes"] and "current" not in path
+    assert [o["name"] for o in path["options"]] == ["Strength", "Dexterity", "Intelligence"]
+    tree = witch.call("tree.allocate", ids=[far["id"]], attribute="Dexterity")
+    picked = {n["id"]: n["name"] for n in tree["nodes"] if n.get("isAttribute")}
+    assert picked == dict.fromkeys(path["nodes"], "Dexterity")
+    # An allocated one reports its pick; a pick doesn't leak into the next allocation, and others are left alone.
+    assert witch.call("tree.attribute_path", ids=[far["id"]])["current"] == "Dexterity"
+    witch.set_attributes([{"id": far["id"], "attribute": "Strength"}])
+    nodes = witch.call("tree.search", query="Attribute", includeMinor=True, limit=400)
+    near = min((n for n in nodes if n.get("isAttribute") and n.get("pathLength")), key=lambda n: n["pathLength"])
+    tree = witch.call("tree.allocate", ids=[near["id"]], attribute="Intelligence")
+    names = {n["id"]: n["name"] for n in tree["nodes"]}
+    assert names[near["id"]] == "Intelligence" and names[far["id"]] == "Strength"
+    with pytest.raises(EngineError, match="Unknown attribute"):
+        witch.set_attributes([{"id": near["id"], "attribute": "Luck"}])
+
+
 def test_reforge_limits(service):
     low = service.call("reforge.advise", slot="Ring 1", text=RARE_RING.format(level=30, extra=""))
     assert [m["name"] for m in low["materials"] if m["usable"]] == ["Vermilion Gold"]

@@ -79,6 +79,8 @@ class NodeIds(BaseModel):
 
 class NodeAllocation(NodeIds):
     weapon_set: int = Field(0, ge=0, le=3)
+    # What +5 attribute nodes on the way become; PoB's default is Strength.
+    attribute: str | None = None
 
 
 class NodeCompare(BaseModel):
@@ -458,7 +460,13 @@ def tree_node(node_id: int) -> Any:
 
 @router.post("/tree/allocate")
 def allocate(body: NodeAllocation) -> Any:
-    return svc().call("tree.allocate", ids=body.ids, weaponSet=body.weapon_set)
+    return svc().call("tree.allocate", ids=body.ids, weaponSet=body.weapon_set, attribute=body.attribute)
+
+
+@router.post("/tree/attribute-path")
+def attribute_path(body: NodeIds) -> Any:
+    """The attribute nodes allocating these would take, so the player can say which attribute they took."""
+    return svc().call("tree.attribute_path", ids=body.ids)
 
 
 @router.post("/tree/deallocate")

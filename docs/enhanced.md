@@ -224,6 +224,7 @@ GET  /api/reference/compare?level=        passive / skill / gear gaps vs the gui
 GET  /api/reference/impact?level=&limit=  full guide tree stats, next steps ranked by gain per point
 POST /api/reference/apply-tree            replace the passive tree with the guide's
 GET  /api/advisor?metric=balanced|dps|ehp next point, point to move, attribute node advice
+POST /api/tree/attribute-path {ids}       attribute nodes an allocation would take, and the options on them
 POST /api/tree/attributes   {changes}     set +5 Str/Dex/Int on attribute nodes
 POST /api/tree/choice       {id, choice}  pick the effect of a choice passive (e.g. Lessons in War: Mutewind)
 POST /api/tree/convert                    move a build on an older tree to the newest; lists what was lost or changed

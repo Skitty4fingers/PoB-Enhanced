@@ -140,6 +140,7 @@ const SECTIONS: Section[] = [
             <><Term>Move a point</Term> (red, MOVE): the allocated point that is cheapest to refund, and what it gains elsewhere.</>,
             <><Term>Attribute nodes</Term> (amber): which +5 Str/Dex/Int choices to switch. Gear and gem requirements are respected.</>,
             <>Choose <Term>Balanced</Term>, <Term>Damage</Term> or <Term>Defence</Term> to change what the advisor optimises for.</>,
+            <>Taking an <Term>attribute passive</Term> asks which attribute you chose (or press <Kbd>S</Kbd>, <Kbd>D</Kbd> or <Kbd>I</Kbd>). Click one you have allocated to change or refund it.</>,
             <>Some passives hold several effects. Click one you have allocated to pick another; the passives that depend on the old pick are refunded.</>,
             <>Stats marked <Term>not counted</Term> are ones PoB can&apos;t read. No number includes them, so the advisor lists nearby passives like that under <Term>Can&apos;t be measured</Term>.</>,
             <>A build from before 1.0 keeps its old tree. Press <Term>Convert to 1.0</Term> at the top to move it; you see what was lost or changed and can undo it.</>,

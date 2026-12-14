@@ -1,10 +1,12 @@
 import { ChevronDown, ChevronUp, Crosshair, Lightbulb } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../api/client";
 import { useBuildMutation } from "../../api/hooks";
 import type { Advice } from "../../api/types";
 import { ErrorText } from "../../components/ErrorText";
 import { UnreadNodes } from "../../components/Unread";
+import { useAllocate } from "./useAllocate";
 
 const SHORT: Record<string, string> = { Strength: "Str", Dexterity: "Dex", Intelligence: "Int" };
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
@@ -26,11 +28,10 @@ export function AdvisorPanel({
   const [open, setOpen] = useState(true);
   const [showAttrs, setShowAttrs] = useState(false);
   const [showUnmeasured, setShowUnmeasured] = useState(false);
-  const allocate = useBuildMutation(({ ids, weaponSet }: { ids: number[]; weaponSet?: number }) =>
-    api.post("/tree/allocate", { ids, weapon_set: weaponSet ?? 0 }));
+  const allocation = useAllocate();
   const refund = useBuildMutation((id: number) => api.post("/tree/deallocate", { ids: [id] }));
   const attrs = useBuildMutation((changes: { id: number; attribute: string }[]) => api.post("/tree/attributes", { changes }));
-  const busy = allocate.isPending || refund.isPending || attrs.isPending;
+  const busy = allocation.isPending || refund.isPending || attrs.isPending;
   const next = advice?.next;
   const move = advice?.move;
   const switches = advice?.attributes.nodes.filter((n) => n.recommended !== n.current) ?? [];
@@ -57,7 +58,7 @@ export function AdvisorPanel({
               </button>
             ))}
           </div>
-          <ErrorText error={error ?? allocate.error ?? refund.error ?? attrs.error} />
+          <ErrorText error={error ?? allocation.error ?? refund.error ?? attrs.error} />
           {loading && !advice && <p className="text-xs text-ink-400">Measuring candidate nodes…</p>}
 
           {advice && (next ? (
@@ -74,8 +75,8 @@ export function AdvisorPanel({
                 </div>
                 <UnreadNodes nodes={next.unread} />
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button className="btn btn-primary" disabled={busy} onClick={() => allocate.mutate({ ids: [next.first.id], weaponSet: next.weaponSet })}>Allocate next point</button>
-                  {next.points > 1 && <button className="btn" disabled={busy} onClick={() => allocate.mutate({ ids: next.path, weaponSet: next.weaponSet })}>All {next.points}</button>}
+                  <button className="btn btn-primary" disabled={busy} onClick={(e) => allocation.allocate({ ids: [next.first.id], weaponSet: next.weaponSet, at: { x: e.clientX, y: e.clientY } })}>Allocate next point</button>
+                  {next.points > 1 && <button className="btn" disabled={busy} onClick={(e) => allocation.allocate({ ids: next.path, weaponSet: next.weaponSet, at: { x: e.clientX, y: e.clientY } })}>All {next.points}</button>}
                   <button className="btn" onClick={() => onShow(next.first.id)} title="Show on tree"><Crosshair size={13} /></button>
                 </div>
               </div>
@@ -166,6 +167,7 @@ export function AdvisorPanel({
           )}
         </div>
       )}
+      {createPortal(allocation.picker, document.body)}
     </div>
   );
 }
