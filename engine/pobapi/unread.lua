@@ -16,12 +16,24 @@ local function isTreeRule(line)
 	return false
 end
 
+-- The node's own stat lines. PoB lists every option's lines on a choice passive until one is picked; those are not
+-- its stats (tree.lua reports them as `choices`), so stop at the first option name.
+function M.own(node)
+	local res = util.array()
+	for i, line in ipairs(node.sd or { }) do
+		if node.mods and node.mods[i] and node.mods[i].isVariantName then
+			break
+		end
+		res[i] = util.strip(line)
+	end
+	return res
+end
+
 -- The node's unread lines, or nil when PoB reads all of them.
 function M.lines(node)
 	local res = util.array()
-	for i, line in ipairs(node.sd or { }) do
+	for i, line in ipairs(M.own(node)) do
 		local mod = node.mods and node.mods[i]
-		line = util.strip(line)
 		if mod and (not mod.list or mod.extra) and not isTreeRule(line) then
 			res[#res + 1] = line
 		end

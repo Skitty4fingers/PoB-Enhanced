@@ -299,6 +299,29 @@ def test_classes_of_1_0(service):
     assert classes["Shadow"] == ["Assassin", "Infiltrator"]
 
 
+def test_unpicked_choice_passive_grants_nothing(service):
+    """PoB lists every option on a choice passive until one is picked; that listing must not count as its stats."""
+    service.new_build("Duelist", "Master at Arms", 90)
+    node = next(n for n in service.call("tree.search", query="Formative Years") if n.get("choices"))
+    skills = {s.removeprefix("Grants Skill: ") for c in node["choices"] for s in c["stats"] if "Grants Skill" in s}
+    assert len(skills) == 3
+    option_lines = {s for c in node["choices"] for s in c["stats"]}
+    assert not option_lines & set(node["stats"]) and not node.get("unread")
+
+    def granted():
+        return skills & {g["displayLabel"] for g in service.call("skills.list")}
+
+    service.call("tree.allocate", ids=[node["id"]])
+    assert len(granted()) == 1
+    # An imported build can hold the passive without a pick: drop the override the allocation made.
+    xml, dropped = re.subn(r"<VariantOverride[^>]*/>", "", service.call("build.export_xml")["xml"])
+    assert dropped == 1
+    service.call("build.load_xml", xml=xml)
+    assert service.call("tree.node", id=node["id"])["allocated"] and granted() == set()
+    service.set_passive_choice(node["id"], "Pit Fighter")
+    assert granted() == {"Blood of the Arena"}
+
+
 def test_choice_passives(service):
     service.new_build("Duelist", "Master at Arms", 90)
     lessons = next(n for n in service.call("tree.search", query="Lessons in War") if n.get("choices"))

@@ -4,7 +4,7 @@
 calculation engine in a Docker container and adds a browser UI, build advisors, a REST API and an MCP server for
 AI agents.
 
-**Updated for Path of Exile 2 1.0** (PoB-Enhanced 0.2.4 and newer, on Path of Building 0.25.0). See [what's new for 1.0](#new-for-path-of-exile-2-10).
+**Updated for Path of Exile 2 1.0** (PoB-Enhanced 0.2.4 and newer, on Path of Building 0.25.0 or newer). See [what's new for 1.0](#new-for-path-of-exile-2-10).
 
 **[Website](https://skitty4fingers.github.io/PoB-Enhanced/) · [Deployment guide](https://skitty4fingers.github.io/PoB-Enhanced/deploy.html) · [Run it](#run-it)**
 

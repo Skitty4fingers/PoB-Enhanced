@@ -56,10 +56,7 @@ local function nodeInfo(node, withStats)
 		requires = requirement(node),
 	}
 	if withStats then
-		res.stats = util.array()
-		for _, line in ipairs(node.sd or { }) do
-			res.stats[#res.stats + 1] = util.strip(line)
-		end
+		res.stats = unread.own(node)
 		res.unread = unread.lines(node)
 		if not node.alloc then
 			res.pathLength = node.path and #node.path or nil

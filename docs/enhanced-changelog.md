@@ -5,6 +5,11 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+- **Path of Building 0.26.0** (upstream `dev` at 3d6df1a66): 1.0 changes to several gems and Brutality, more Knight and
+  Master at Arms passives read, fixed attack times, 1.0 trade stats and item rolls kept on items with runes.
+- Skills a weapon or shield grants by itself (Parry, Dagger Stab) are found for each hand and use your level. Parry
+  used to stay at level 1.
+- New upstream fix `patches/poe2/0006`: a choice passive without a pick no longer grants every option's skill.
 - **Import from your poe.ninja character page with one click.** poe.ninja keeps its character API for its own site, and
   profile links stopped working. Import now has a bookmark to drag to the bookmarks bar: pressed on a character page, it
   opens PoB-Enhanced with the page's Path of Building code. Skills, supports and weapons missing from that code are

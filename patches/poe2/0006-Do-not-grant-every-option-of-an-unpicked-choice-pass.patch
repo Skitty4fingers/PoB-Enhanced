@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PoB-Enhanced <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 00:00:00 -0800
+Subject: [PATCH] Don't grant every option of an unpicked choice passive
+
+Upstream #2793 lists all options of a choice passive (Formative Years, Infernal Covenant...) in node.sd and node.mods
+until one is picked, for display only. PassiveSpec:BuildAllDependsAndPaths then calls ProcessStats again for every
+allocated ascendancy passive, which reads that listing as the passive's own stats: a Master at Arms who had not picked
+an option got all three Formative Years skills at once.
+
+Skip the second read while the node still holds the listing.
+---
+ src/Classes/PassiveTree.lua | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/Classes/PassiveTree.lua b/src/Classes/PassiveTree.lua
+--- a/src/Classes/PassiveTree.lua
++++ b/src/Classes/PassiveTree.lua
+@@ -467,6 +467,14 @@
+ 
+ function PassiveTreeClass:ProcessStats(node, startIndex)
+ 	startIndex = startIndex or 1
++	-- An unpicked choice passive lists every option for display. Reading it again would grant all of them.
++	if startIndex == 1 and node.isMultipleChoiceVariant and node.mods then
++		for _, mod in ipairs(node.mods) do
++			if mod.isVariantName then
++				return
++			end
++		end
++	end
+ 	if startIndex == 1 then
+ 		node.modKey = ""
+ 		node.mods = { }
