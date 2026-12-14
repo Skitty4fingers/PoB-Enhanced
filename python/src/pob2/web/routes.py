@@ -41,11 +41,19 @@ class PageWeapon(BaseModel):
     text: str = Field(max_length=5000)
 
 
+class PageReward(BaseModel):
+    id: int
+    status: str = Field(max_length=20, description="earned, missing or upcoming")
+    title: str = Field("", max_length=200)
+    text: str = Field("", max_length=1000)
+
+
 class ImportPage(BaseModel):
     link: str = Field(max_length=500, description="The poe.ninja character page the code was copied from")
     code: str = Field(max_length=1_000_000, description="Its 'Import Code for Path of Building'")
     skills: list[list[PageGem]] = Field(default_factory=list, max_length=40)
     weapons: list[PageWeapon] = Field(default_factory=list, max_length=8)
+    quests: list[PageReward] | None = Field(None, max_length=60, description="The page's quest rewards")
 
 
 class Character(BaseModel):
@@ -343,7 +351,7 @@ def import_build(body: ImportBuild) -> dict[str, Any]:
 def import_page(body: ImportPage) -> dict[str, Any]:
     """A poe.ninja character sent by the import button in the user's browser."""
     data = body.model_dump()
-    return svc().import_page(data["link"], data["code"], data["skills"], data["weapons"])
+    return svc().import_page(data["link"], data["code"], data["skills"], data["weapons"], data["quests"])
 
 
 @router.get("/build/export")

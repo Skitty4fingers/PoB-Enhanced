@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from pob2 import codec, market
+from pob2 import codec, market, quests
 from pob2.art import ArtStore
 from pob2.engine import Engine, EngineError
 from pob2.store import BuildStore
@@ -492,12 +492,18 @@ class PoBService:
                 pass  # options that no longer apply to the new build
 
     def import_page(
-        self, link: str, code: str, skills: list[list[dict[str, Any]]], weapons: list[dict[str, Any]]
+        self,
+        link: str,
+        code: str,
+        skills: list[list[dict[str, Any]]],
+        weapons: list[dict[str, Any]],
+        rewards: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """A poe.ninja character sent by the import button in the user's browser; poe.ninja is not contacted.
 
-        Its share code can lack skills and weapons, so the ones shown on the page fill in what is missing. Importing
-        the character that is already loaded keeps the Config tab."""
+        Its share code can lack skills and weapons, so the ones shown on the page fill in what is missing. The code
+        also has every quest reward switched off, so those come from the page too (None: sent by an older bookmark).
+        Importing the character that is already loaded keeps the Config tab."""
         parsed = market.parse_character_url(link)
         if not parsed:
             raise ValueError("Not a poe.ninja PoE2 character link")
@@ -505,6 +511,7 @@ class PoBService:
         xml = codec.decode_code(code)
         update = self.source == link
         config = self._changed_config() if update else {}
+        custom = self.call("config.custom_mods")["text"] if update else ""
         with self.operation("Update character" if update else "Import character"):
             self.call("build.load_xml", xml=xml, name=parsed[3])
             self.source, self.source_loaded_at = link, time.time()
@@ -514,7 +521,52 @@ class PoBService:
                 self.source_league = None
             notes = self._add_weapons(weapons) + self._add_skills(skills)
             self._restore_config(config)
-        return {"info": self.info(), "notes": notes, "updated": update}
+            if custom:
+                self.call("config.custom_mods", text=custom)
+            quest_notes, choices = self._set_quest_rewards(rewards or [], config)
+        return {"info": self.info(), "notes": notes + quest_notes, "updated": update, "questChoices": choices}
+
+    def _set_quest_rewards(
+        self, rewards: list[dict[str, Any]], before: dict[str, Any]
+    ) -> tuple[list[str], list[dict[str, Any]]]:
+        """Set PoB's quest options from the page. Returns notes, and the choices the user still has to make.
+
+        `before` has the options of an update's previous import, for picks the page doesn't know."""
+        if not rewards:
+            return [], []
+        options = {c["var"]: c for c in self.call("config.list", all=True)}
+        values: dict[str, Any] = {}
+        notes, ask, unknown = [], [], []
+        for reward in rewards:
+            earned, text = reward["status"] == "earned", reward.get("text") or ""
+            option = options.get(quests.PAGE_QUESTS.get(reward["id"], ""))
+            if option is None:
+                if earned and text.strip():
+                    unknown += [line.strip() for line in text.splitlines() if line.strip()]
+                continue
+            var = option["var"]
+            if option["type"] == "check":
+                values[var] = earned
+                continue
+            picks = [c["value"] for c in option["choices"] if c["value"] != "None"]
+            values[var] = "None"
+            if earned:
+                pick = quests.picked_option(text, picks) or before.get(var)
+                if pick in picks:
+                    values[var] = pick
+                else:
+                    ask.append({"var": var, "title": reward.get("title") or option["label"], "options": picks})
+        if values:
+            self.call("config.set", values=values)
+        if unknown:
+            custom = self.call("config.custom_mods")["text"]
+            if new := [line for line in unknown if line not in custom.splitlines()]:
+                self.call("config.custom_mods", text="\n".join(filter(None, [custom, *new])))
+                notes.append(
+                    "Path of Building doesn't list these quest rewards yet, so they are in Config under "
+                    f"Custom modifiers: {'; '.join(new)}"
+                )
+        return notes, ask
 
     def _add_weapons(self, weapons: list[dict[str, Any]]) -> list[str]:
         notes = []

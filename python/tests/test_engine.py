@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from pob2 import codec
+from pob2 import codec, quests
 from pob2.engine import EngineError
 
 pytestmark = pytest.mark.engine
@@ -753,6 +753,67 @@ def test_import_page_fills_in_missing_skills_and_weapons(service):
     assert [g["name"] for g in joined["gems"]] == ["Frostbolt", "Pierce I"]
     with pytest.raises(ValueError, match="character link"):
         service.import_page("https://example.com/x", code, [], [])
+
+
+def test_import_page_sets_quest_rewards(service):
+    options = {c["var"]: c for c in service.call("config.list", all=True)}
+    assert set(quests.PAGE_QUESTS.values()) == {var for var in options if var.startswith("questAct")}, (
+        "PoB's quests changed: update PAGE_QUESTS"
+    )
+    link = "https://poe.ninja/poe2/profile/acc-1234/standard/character/Quester"
+    service.new_build(class_name="Duelist", level=50)
+    service.call("config.set", values={var: False for var in options if options[var]["type"] == "check"})
+    code = service.export()["code"]
+    charm, draught = "questAct 2Valley of the TitansMedallion", "questAct 3Venom CryptsVenom Draught"
+    tattoo, mana = "questAct 4Halls Of The DeadTawhoa's Test", "questAct 4Eye of HinekoraSilent Hall"
+    rewards = [
+        {"id": 34570, "status": "earned", "text": "+10% to Cold Resistance"},
+        {"id": 22820, "status": "earned", "text": "Sun Clan Relic\n30% increased Charm Effect Duration\n+1 Charm Slot"},
+        {"id": 52660, "status": "earned", "title": "The Venom Crypts - Venom Draught", "text": ""},
+        {"id": 30762, "status": "earned", "title": "Tattoo of Tawhoa", "text": "Dexterity Tattoo of Tawhoa"},
+        {"id": 9654, "status": "missing", "text": ""},
+        {"id": 48343, "status": "earned", "title": "Not in PoB yet", "text": "+7 to maximum Life"},
+        {"id": 55625, "status": "upcoming", "text": ""},
+    ]
+    result = service.import_page(link, code, [], [], rewards)
+
+    def values():
+        return {c["var"]: c.get("value") for c in service.call("config.list", all=True)}
+
+    now = values()
+    assert now["questAct 1ClearfellBeira"] is True and not now[mana]
+    assert "Charm Effect Duration" in now[charm] and now[tattoo] == "+5 to Dexterity"
+    assert [c["var"] for c in result["questChoices"]] == [draught]
+    assert "+7 to maximum Life" in service.call("config.custom_mods")["text"]
+    assert any("+7 to maximum Life" in n for n in result["notes"])
+
+    # An update takes what is earned from the page, and remembers the pick the page doesn't know.
+    pick = result["questChoices"][0]["options"][2]
+    service.call("config.set", values={draught: pick, mana: False})
+    rewards[4]["status"] = "earned"
+    again = service.import_page(link, code, [], [], rewards)
+    now = values()
+    assert again["updated"] and not again["questChoices"] and not again["notes"]
+    assert now[draught] == pick and now[mana] is True
+    assert service.call("config.custom_mods")["text"].count("+7 to maximum Life") == 1
+
+
+def test_custom_mods_can_be_changed_after_a_reload(service):
+    service.new_build(class_name="Duelist", level=50)
+
+    def life():
+        return service.call("stats.get", keys=["Life"])["Life"]
+
+    base = life()
+    service.call("config.custom_mods", text="+50 to maximum Life")
+    one = life()
+    service.call("build.load_xml", xml=service.export()["xml"], name="x")
+    assert one > base and life() == one
+    assert service.call("config.custom_mods")["text"] == "+50 to maximum Life"
+    service.call("config.custom_mods", text="+100 to maximum Life")
+    assert life() > one
+    service.call("config.custom_mods", text="")
+    assert life() == base
 
 
 def test_gem_advice_skips_removed_supports_and_uncalculated_skills(service):

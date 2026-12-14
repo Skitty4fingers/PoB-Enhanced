@@ -89,15 +89,28 @@ function M.set(params)
 	return { updated = updated }
 end
 
+-- PoB keeps custom modifiers in named groups. This reads the switched-on groups as one text, and writes them as one.
 function M.custom_mods(params)
 	local configTab = session.build().configTab
+	local configSet = configTab.configSets[configTab.activeConfigSetId]
 	if params.text ~= nil then
-		configTab.input.customMods = params.text
+		local groups = { { title = "Default", enabled = true, text = params.text } }
+		for _, group in ipairs(configSet.customModsList or { }) do
+			if group.enabled == false then groups[#groups + 1] = group end
+		end
+		configSet.customModsList = groups
+		configTab.input.customMods = nil
 		configTab:UpdateControls()
 		configTab:BuildModList()
 		session.recalc()
 	end
-	return { text = configTab.input.customMods or "" }
+	local text = { }
+	for _, group in ipairs(configSet.customModsList or { }) do
+		if group.enabled ~= false and group.text and group.text:match("%S") then
+			text[#text + 1] = (group.text:gsub("^%s+", ""):gsub("%s+$", ""))
+		end
+	end
+	return { text = #text > 0 and table.concat(text, "\n") or configTab.input.customMods or "" }
 end
 
 return M

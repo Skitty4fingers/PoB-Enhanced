@@ -1,7 +1,7 @@
 /**
  * Import from a poe.ninja character page. poe.ninja keeps its character API for its own site, so neither the server nor
  * this page requests anything from it. A bookmark button runs on the page the user has open, reads what it shows (the
- * Path of Building code, skills and weapons) and opens this app with that data after the "#", which browsers don't
+ * Path of Building code, skills, weapons and quest rewards) and opens this app with that data after the "#", which browsers don't
  * send to servers.
  */
 
@@ -10,6 +10,8 @@ export interface PageCharacter {
   code: string;
   skills: { name: string; level: number | null }[][];
   weapons: { set: number; text: string }[];
+  /** Missing when the bookmark is from before it read quest rewards; empty when the page showed none. */
+  quests?: { id: number; status: string; title: string; text: string }[];
 }
 
 const PREFIX = "#ninja-import=";
@@ -79,7 +81,18 @@ if(last)weapons.push({set:i+1,text:last})}}
 tab('I')?.click()}
 }finally{
 if(clip){delete clip.writeText;if(held)Object.defineProperty(clip,'writeText',held)}}}
-location.href=TARGET+encodeURIComponent(JSON.stringify({link:location.origin+location.pathname,code,skills,weapons}))
+const quests=[];
+const views=[...section('tree')?.querySelectorAll('button[aria-pressed]')||[]];
+if(views.length===2){
+const shown=views.find(b=>b.getAttribute('aria-pressed')==='true');
+views[1].click();
+await new Promise(r=>setTimeout(r,150));
+for(const row of document.querySelectorAll('[data-quest-reward]')){
+const [title,...rest]=row.innerText.split('\\n').map(t=>t.trim()).filter(Boolean);
+const status=row.dataset.questRewardStatus;
+quests.push({id:+row.dataset.questReward,status,title:title||'',text:status==='earned'&&!row.querySelector('[data-unknown-pick]')?rest.join('\\n'):''})}
+shown?.click()}
+location.href=TARGET+encodeURIComponent(JSON.stringify({link:location.origin+location.pathname,code,skills,weapons,quests}))
 })()`;
 
 /** The bookmark's address. It always imports into the given workspace. */

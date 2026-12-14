@@ -14,6 +14,10 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   profile links stopped working. Import now has a bookmark to drag to the bookmarks bar: pressed on a character page, it
   opens PoB-Enhanced with the page's Path of Building code. Skills, supports and weapons missing from that code are
   filled in from the page. Gem quality isn't listed there. New `POST /api/build/import-page`.
+- **Quest rewards come along from poe.ninja.** Its Path of Building code has them all switched off, so the bookmark now
+  reads them from the page. Where the game doesn't report which reward you picked, the import asks, and remembers it for
+  the next update. Rewards PoB doesn't list yet go into Custom modifiers. Bookmarks made before this need replacing.
+- Custom modifiers can be seen and changed again after a reload, undo or restart, and stay when a character is updated.
 - A poe.ninja link that can't be read says what to do instead of showing a 404.
 - **Gem advice only suggests supports you can get.** PoB's data keeps supports that 1.0 removed (Bleed, Poison, Armour
   Break and more) and unreleased ones; these are no longer suggested or searchable, and are flagged when a build still
