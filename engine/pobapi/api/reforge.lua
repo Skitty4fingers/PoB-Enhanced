@@ -1,6 +1,7 @@
--- reforge.*: Path of Exile 2 1.0 reforging. A Forgemark material replaces one modifier of a rare item; the Reforging
--- Bench turns the mark into a random new modifier that is fractured (locked for good). An item is reforged once.
--- Advises which modifiers to mark: what each one is worth in this build against what could roll in its place.
+-- reforge.*: Path of Exile 2 1.0 reforging. A Forgemark material marks one modifier of a rare item, any one of its
+-- prefixes or suffixes (a hybrid modifier with two lines is one modifier); the Reforging Bench turns the mark into a
+-- random new modifier that is fractured (locked for good). An item is reforged once, so only one modifier ever changes.
+-- Advises which modifier to mark: what each one is worth in this build against what could roll in its place.
 -- PoB has no 1.0 spawn weights (every weight is 0 or 1), so each tier that can roll counts as equally likely.
 local util = require("pobapi.util")
 local session = require("pobapi.session")
@@ -290,48 +291,6 @@ local function randomizer()
 	end
 end
 
--- Reforge all `marks` together many times: they share the item's groups and free slots, so two marks can't both land the
--- same modifier. marks = { { affix, worth, rolls = { { p, gain } } } }. Returns the average gain and the share of
--- results better than the item now.
-local function simulate(affixes, marks, limit)
-	local TRIES = 2000
-	local random = randomizer()
-	local marked = { }
-	for _, m in ipairs(marks) do marked[m.affix] = true end
-	local total, wins = 0, 0
-	for _ = 1, TRIES do
-		local counts, groups, unknown, sum = { Prefix = 0, Suffix = 0 }, { }, false, 0
-		for _, affix in ipairs(affixes) do
-			if affix.type then
-				counts[affix.type] = counts[affix.type] + 1
-				if not marked[affix] then groups[affix.group] = true end
-			else
-				unknown = true
-			end
-		end
-		for _, m in ipairs(marks) do
-			counts[m.affix.type] = counts[m.affix.type] - 1
-			local landed
-			for _ = 1, 40 do
-				local roll = m.rolls[random(#m.rolls)]
-				local p = roll.p
-				if not groups[p.group] and (p.type == m.affix.type or (not unknown and counts[p.type] < limit)) then
-					landed = roll
-					break
-				end
-			end
-			if landed then
-				groups[landed.p.group] = true
-				counts[landed.p.type] = counts[landed.p.type] + 1
-				sum = sum + landed.gain
-			end
-		end
-		total = total + sum
-		if sum > 0.05 then wins = wins + 1 end
-	end
-	return total / TRIES, wins / TRIES
-end
-
 local function analyse(b, slotName, item, metric)
 	local calcFunc, baseOutput, measure = gear._measurer(b, metric)
 	local kind = kindOf(item)
@@ -392,7 +351,7 @@ local function analyse(b, slotName, item, metric)
 		materials[#materials + 1] = { name = m.name, mark = m.mark, modLevel = m.modLevel, maxItemLevel = m.maxItemLevel, usable = usable }
 	end
 
-	local rows, rolls = util.array(), { }
+	local rows = util.array()
 	for _, affix in ipairs(affixes) do
 		local row = { indexes = affix.indexes, lines = util.array(), type = affix.type, tierLevel = affix.level, marked = affix.marked }
 		for _, l in ipairs(affix.lines) do row.lines[#row.lines + 1] = l.text end
@@ -431,8 +390,6 @@ local function analyse(b, slotName, item, metric)
 						ranked[#ranked + 1] = { p = p, gain = gain }
 					end
 					if #list > 0 then
-						rolls[row] = rolls[row] or { affix = affix, byMaterial = { } }
-						rolls[row].byMaterial[m.name] = ranked
 						table.sort(ranked, function(a, c)
 							if a.gain ~= c.gain then return a.gain > c.gain end
 							return a.p.id < c.p.id
@@ -469,10 +426,9 @@ local function analyse(b, slotName, item, metric)
 		rows[#rows + 1] = row
 	end
 
-	-- Recommendation: the cheapest material that gets close to the best result, on every modifier it improves on average. A modifier that
-	-- keeps an attribute requirement met is never offered.
-	local picks, marks, total, better = util.array(), { }, 0, 0
-	local offers = { }
+	-- Recommendation: the one modifier whose mark gains most on average, with the cheapest material that gets close to
+	-- the best result. A modifier that keeps an attribute requirement met is never offered.
+	local offers = util.array()
 	for i, row in ipairs(rows) do
 		local top
 		for _, o in ipairs(row.options or { }) do
@@ -495,24 +451,15 @@ local function analyse(b, slotName, item, metric)
 		if a.average ~= c.average then return a.average > c.average end
 		return a.row < c.row
 	end)
-	-- Add marks one at a time and keep each only if the whole reforge gets better with it.
-	for _, offer in ipairs(offers) do
-		local roll = rolls[rows[offer.row]]
-		marks[#marks + 1] = { affix = roll.affix, rolls = roll.byMaterial[offer.material] }
-		local average, chance = simulate(affixes, marks, limit)
-		if average - total >= math.max(MIN_GAIN, offer.worth * MIN_SHARE) then
-			total, better = average, chance
-			picks[#picks + 1] = offer
-		else
-			table.remove(marks)
-		end
-	end
+	local pick = offers[1]
 	res.kind = kind
 	res.materials = materials
 	res.mods = rows
-	res.recommended = picks
-	res.gain = total
-	res.better = #picks > 0 and better or nil
+	-- A list for older clients; it never holds more than the one modifier to mark.
+	res.recommended = util.array({ pick })
+	res.alternatives = util.array({ offers[2], offers[3] })
+	res.gain = pick and pick.average or 0
+	res.better = pick and pick.better or nil
 	res.unmeasured = unmeasured > 0 and unmeasured or nil
 	if itemLevel >= BLOODMARK_LEVEL then
 		res.bloodvials = bloodvials(item, kind)
@@ -594,8 +541,8 @@ function M.advise(params)
 	return analyse(b, slotName, item, gear._metricOf(params))
 end
 
--- Try an outcome on the worn item: changes = { { indexes = { line numbers }, id = new mod } }, all in one reforge. The new
--- lines are fractured, rolled at `range` (0-1, default average).
+-- Try an outcome on the worn item: changes = { { indexes = { line numbers }, id = new mod } } with exactly one change, since
+-- one reforge replaces one modifier. The new lines are fractured, rolled at `range` (0-1, default average).
 function M.apply(params)
 	local b = session.build()
 	local slotName = util.require(params, "slot", "string")
@@ -604,8 +551,8 @@ function M.apply(params)
 	local reason = not kindOf(item) and "This item can't be reforged" or blocked(item)
 	if reason then
 		util.fail(reason)
-	elseif #changes == 0 then
-		util.fail("changes must list at least one modifier to replace")
+	elseif #changes ~= 1 then
+		util.fail("A reforge replaces exactly one modifier: list one change")
 	end
 	local itemLevel = item.itemLevel or DEFAULT_ITEM_LEVEL
 	local pool = poolOf(item)

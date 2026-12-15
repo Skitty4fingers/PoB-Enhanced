@@ -690,6 +690,8 @@ export interface ReforgeMod {
   upgrade?: { material: string; id: string; lines: string[]; gain: number };
 }
 
+export interface ReforgePick { row: number; lines: string[]; type: string; material: string; mark: string; average: number; better: number; worst: number; worth: number; best: ReforgeOutcome[] }
+
 export interface ReforgeAdvice {
   slot: string;
   item: { name: string; rarity: string; baseName: string };
@@ -697,8 +699,10 @@ export interface ReforgeAdvice {
   itemLevel?: number;
   itemLevelAssumed?: boolean;
   mods?: ReforgeMod[];
-  recommended?: { row: number; lines: string[]; type: string; material: string; mark: string; average: number; better: number; worst: number; worth: number; best: ReforgeOutcome[] }[];
-  /** Average gain of all recommended marks together, and the chance the result beats the item now. */
+  /** The one modifier to mark (a reforge changes one), as a list of at most one; then the next best choices. */
+  recommended?: ReforgePick[];
+  alternatives?: ReforgePick[];
+  /** Average gain of the recommended mark, and the chance the result beats the item now. */
   gain?: number;
   better?: number;
   bloodvials?: string[];

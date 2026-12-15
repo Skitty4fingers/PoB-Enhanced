@@ -20,6 +20,9 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 - **Ring checks look at both rings at once.** Checking a ring shows what it would do in each ring slot side by side and
   says which one to replace, or to keep both. Equipping a ring without naming a slot, and the stat list under the check,
   now use that slot instead of always Ring 1. `check_item` returns `slots`, `recommended` and `advice` for rings.
+- **Reforge advice marks one modifier.** A reforge changes one prefix or suffix, but the advice could tell you to mark
+  two and rolled them together. It now names the single best modifier to mark (a two-line hybrid counts as one), with
+  the next best as alternatives, and trying a result on the item accepts one change.
 - Custom modifiers can be seen and changed again after a reload, undo or restart, and stay when a character is updated.
 - A poe.ninja link that can't be read says what to do instead of showing a 404.
 - **Gem advice only suggests supports you can get.** PoB's data keeps supports that 1.0 removed (Bleed, Poison, Armour
@@ -40,8 +43,7 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   Brinerot). Pick it on the Tree tab, with `set_passive_choice` or `POST /api/tree/choice`. Picks are kept in share
   codes, official tree links and when a guide's tree is applied. A passive that needs another pick says which one.
 - **Reforging** (Upgrades tab, `reforge_advice`): which modifiers of a worn or pasted rare to replace with a Forgemark,
-  which material, its price, the average gain and the odds of a better item. All marks are rolled together, since an
-  item can be reforged only once. An outcome can be tried on the item in the planner. Odds treat every tier as equally
+  which material, its price, the average gain and the odds of a better item. An outcome can be tried on the item in the planner. Odds treat every tier as equally
   likely (PoB has no 1.0 weights). Bloodforged modifiers are named but not measured.
 - **Old builds move to the 1.0 tree** with one click or `convert_tree`. The result lists passives that were lost or
   changed and jewels that came out, and it can be undone.

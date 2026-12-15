@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FlaskConical, Hammer } from "lucide-react";
 import { useState } from "react";
 import { api, qs } from "../../api/client";
 import { useBuildMutation, useSlots } from "../../api/hooks";
-import type { ReforgeAdvice, ReforgeMod, ReforgeOutcome } from "../../api/types";
+import type { ReforgeAdvice, ReforgeMod, ReforgeOutcome, ReforgePick } from "../../api/types";
 import { ErrorText } from "../../components/ErrorText";
 import { ItemArt } from "../../components/ItemArt";
 
@@ -24,8 +24,8 @@ export function ReforgeSection({ metric, league }: { metric: Metric; league?: st
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-sm text-ink-400">
-        Reforging replaces modifiers you pick on a rare with random new ones. The new ones are fractured, so they stay for good, and an item
-        can be reforged <b>only once</b>: mark every modifier you want gone before you use the bench.
+        Reforging replaces <b>one</b> modifier you mark on a rare, any of its prefixes or suffixes, with a random new one. The new one is
+        fractured, so it stays for good, and an item can be reforged only once. A modifier with two lines counts as one.
       </p>
       <ErrorText error={overview.error} />
       {overview.isLoading && <p className="text-sm text-ink-400">Measuring every modifier that can roll on your gear…</p>}
@@ -84,7 +84,8 @@ function PastedItem({ metric }: { metric: Metric }) {
 }
 
 function ReforgeCard({ data, open, onToggle, worn }: { data: ReforgeAdvice; open: boolean; onToggle?: () => void; worn?: boolean }) {
-  const picks = data.recommended ?? [];
+  const pick = data.recommended?.[0];
+  const others = data.alternatives ?? [];
   return (
     <div className="panel">
       <button className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left" onClick={onToggle} disabled={!onToggle} aria-expanded={open}>
@@ -92,30 +93,22 @@ function ReforgeCard({ data, open, onToggle, worn }: { data: ReforgeAdvice; open
         <span className="w-28 shrink-0 text-sm text-ink-400">{data.slot}</span>
         <ItemArt item={data.item} size={28} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-sm text-rare">{data.item.name}</span>
-        {picks.length > 0 ? (
-          <span className="text-sm"><span className="text-ink-400">mark {picks.length}: </span><span className="text-good">{pct(data.gain ?? 0)} on average</span><span className="text-ink-400"> · {share(data.better ?? 0)} chance it's better</span></span>
+        {pick ? (
+          <span className="text-sm"><span className="text-ink-400">mark {pick.type === "Suffix" ? "a suffix" : "a prefix"}: </span><span className="text-good">{pct(data.gain ?? 0)} on average</span><span className="text-ink-400"> · {share(data.better ?? 0)} chance it's better</span></span>
         ) : <span className="text-sm text-ink-400">leave as it is</span>}
       </button>
       {open && (
         <div className="space-y-4 border-t border-ink-700 px-4 py-3">
-          {picks.length > 0 ? (
+          {pick ? (
             <div>
-              <div className="label mb-1.5">Mark these, then reforge once</div>
-              <ol className="space-y-1 text-sm">
-                {picks.map((p) => (
-                  <li key={p.row} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-magic">{p.lines.join(" / ")}</span>
-                    <span className="text-ink-400">with</span>
-                    <span className="text-gold-soft">{p.material}</span>
-                    {data.prices?.[p.material] && <span className="text-xs text-ink-400">({data.prices[p.material]})</span>}
-                    <span className="ml-auto text-xs">
-                      <span className={tone(p.average)}>{pct(p.average)} on average</span>
-                      <span className="text-ink-400"> · {share(p.better)} chance it's better{p.worst < -0.05 ? ` · at worst ${pct(p.worst)}` : ""}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              {picks.length > 1 && <p className="mt-1 text-xs text-ink-400">Each line is that modifier alone. The total above rolls them all together, so it isn't simply their sum.</p>}
+              <div className="label mb-1.5">Mark this {pick.type === "Suffix" ? "suffix" : "prefix"}, then reforge</div>
+              <PickLine pick={pick} prices={data.prices} />
+              {others.length > 0 && (
+                <>
+                  <div className="label mb-1 mt-3">Or instead</div>
+                  <ul className="space-y-1">{others.map((p) => <li key={p.row}><PickLine pick={p} prices={data.prices} muted /></li>)}</ul>
+                </>
+              )}
             </div>
           ) : <p className="text-sm text-ink-400">Every modifier here is worth more than a random one on average. Keep the item, or replace it.</p>}
           <ul className="space-y-3">
@@ -137,6 +130,21 @@ function ReforgeCard({ data, open, onToggle, worn }: { data: ReforgeAdvice; open
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PickLine({ pick, prices, muted }: { pick: ReforgePick; prices?: Record<string, string>; muted?: boolean }) {
+  return (
+    <div className={`flex flex-wrap items-baseline gap-x-2 text-sm ${muted ? "opacity-80" : ""}`}>
+      <span className="text-magic">{pick.lines.join(" / ")}</span>
+      <span className="text-ink-400">with</span>
+      <span className="text-gold-soft">{pick.material}</span>
+      {prices?.[pick.material] && <span className="text-xs text-ink-400">({prices[pick.material]})</span>}
+      <span className="ml-auto text-xs">
+        <span className={tone(pick.average)}>{pct(pick.average)} on average</span>
+        <span className="text-ink-400"> · {share(pick.better)} chance it's better{pick.worst < -0.05 ? ` · at worst ${pct(pick.worst)}` : ""}</span>
+      </span>
     </div>
   );
 }

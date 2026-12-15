@@ -681,8 +681,9 @@ def reforge_advice(
     league: Annotated[str | None, Field(description="Trade league for material prices")] = None,
 ) -> Any:
     """Which modifiers of a rare to replace by reforging (Forgemarks, new in 1.0) and with which material: what each
-    modifier is worth now, the average gain and odds of a better one, best outcomes and material prices. The new
-    modifier is random and permanent, and an item can be reforged only once, so mark everything first. Odds assume
+    modifier is worth now, the average gain and odds of a better one, best outcomes and material prices. A reforge
+    marks ONE modifier (any prefix or suffix; a hybrid counts as one) and turns it into a random, permanent one, and an
+    item can be reforged only once. `recommended` holds that one modifier, `alternatives` the next best. Odds assume
     every tier is equally likely (PoB has no weights), so real ones are usually lower. `recycle` is the older
     three-rares-into-one Forgemaster's Bench."""
     if not slot and not item_text:

@@ -744,10 +744,17 @@ def test_reforge_advice_and_apply(service):
     assert life["worth"] > 1 and abs(attack["worth"]) < 0.05
     auric, eternal = regen["options"]
     assert auric["outcomes"] > eternal["outcomes"] > 0
-    marked = [r["lines"][0] for r in advice["recommended"]]
-    assert attack["lines"][0] in marked and life["lines"][0] not in marked
+    # One reforge marks one modifier: the attack line, worth nothing here, not the life line.
+    assert len(advice["recommended"]) == 1 and advice["gain"] == advice["recommended"][0]["average"]
+    best, others = advice["recommended"][0], advice["alternatives"]
+    assert all(o["row"] != best["row"] and o["average"] <= best["average"] for o in others)
+    offered = [o["lines"] for o in [best, *others]]
+    assert attack["lines"] in offered and life["lines"] not in offered
+    pick = next(o for o in [best, *others] if o["lines"] == attack["lines"])
 
-    pick = next(r for r in advice["recommended"] if r["lines"] == attack["lines"])
+    with pytest.raises(EngineError, match="exactly one"):
+        change = {"indexes": attack["indexes"], "id": pick["best"][0]["id"]}
+        service.call("reforge.apply", slot="Ring 1", changes=[change, {"indexes": regen["indexes"], "id": "x"}])
     with pytest.raises(EngineError, match="can't roll"):
         service.call("reforge.apply", slot="Ring 1", changes=[{"indexes": attack["indexes"], "id": "Nope"}])
     service.call("reforge.apply", slot="Ring 1", changes=[{"indexes": attack["indexes"], "id": pick["best"][0]["id"]}])
