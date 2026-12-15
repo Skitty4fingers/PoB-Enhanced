@@ -206,6 +206,18 @@ def set_character(
     return svc().set_character(level, class_name, ascendancy)
 
 
+@tool(WRITE)
+def set_points(
+    passive: Annotated[int | None, Field(ge=0, le=200, description="Passive points the character has")] = None,
+    ascendancy: Annotated[int | None, Field(ge=0, le=8, description="Ascendancy points unlocked")] = None,
+    clear: Annotated[bool, Field(description="Go back to PoB's estimate")] = False,
+) -> dict[str, Any]:
+    """Set how many points the character really has. PoB estimates passive points from the level (assuming every
+    point quest is done) and can't know ascendancy trials; an import from the game records what is allocated. The
+    advisor only spends ascendancy points known to be free."""
+    return svc().set_points(passive, ascendancy, clear)
+
+
 @tool(READ)
 def list_classes() -> list[dict[str, Any]]:
     """All classes and their ascendancies."""

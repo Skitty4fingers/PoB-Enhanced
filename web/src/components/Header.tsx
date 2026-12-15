@@ -8,6 +8,7 @@ import type { BuildInfo, SourceInfo, VersionInfo } from "../api/types";
 import { ExportDialog, ImportDialog, NewBuildDialog } from "./BuildDialogs";
 import { BuildsButton, HistoryControls } from "./HistoryControls";
 import { LevelEditor } from "./LevelEditor";
+import { PointsEditor } from "./PointsEditor";
 import { NinjaImportDialog } from "./NinjaImport";
 import { ThemePicker } from "./ThemeControls";
 import { WorkspaceSwitcher } from "./WorkspaceControls";
@@ -108,8 +109,9 @@ export function Header({ info, revision }: { info?: BuildInfo; revision?: number
       {info && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <LevelEditor level={info.level} />
-          <span className="text-ink-400">Passives <span className="text-ink-200">{info.pointsUsed}</span></span>
-          <span className="text-ink-400">Ascendancy <span className="text-ink-200">{info.ascendancyPointsUsed}</span></span>
+          {info.points ? <PointsEditor points={info.points} /> : (
+            <span className="text-ink-400">Passives <span className="text-ink-200">{info.pointsUsed}</span></span>
+          )}
           {info.mainSkill && <span className="text-ink-400">Main <span className="text-gold-soft">{info.mainSkill}</span></span>}
         </div>
       )}

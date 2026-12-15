@@ -65,7 +65,9 @@ export function AdvisorPanel({
             <div className="flex gap-2">
               <Dot color="#4ade80" />
               <div className="min-w-0 flex-1">
-                <div className="text-xs uppercase tracking-wide text-[#4ade80]">Next point</div>
+                <div className="text-xs uppercase tracking-wide text-[#4ade80]">
+                  Next point{advice.points?.passive.known && advice.points.passive.free <= 0 ? <span className="normal-case text-ink-400"> (no free points: move one, or level up)</span> : null}
+                </div>
                 <div className="text-ink-200">
                   {next.first.name ?? `Node ${next.first.id}`}
                   {next.first.id !== next.target.id && <span className="text-ink-400"> → {next.target.name}</span>}

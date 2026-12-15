@@ -8,6 +8,7 @@ export interface BuildInfo {
   latestTreeVersion?: string;
   pointsUsed: number;
   ascendancyPointsUsed: number;
+  points: PointsStatus;
   mainSocketGroup?: number;
   mainSkill?: string;
 }
@@ -554,6 +555,14 @@ export interface ReferenceImpact {
 
 // -- advisor ---------------------------------------------------------------------------------------------
 
+/** Passive and ascendancy points: spent, what the character has (`known`: from an import or the user, else PoB's
+ * estimate from the level) and what is free. Ascendancy points are never guessed: unknown means all spent. */
+export interface PointsStatus {
+  level: number;
+  passive: { used: number; available: number; free: number; known: boolean; estimated?: boolean };
+  ascendancy: { used: number; available: number; free: number; known: boolean };
+}
+
 export interface AdviceStep extends ImpactSummary {
   score: number;
   perPoint: number;
@@ -607,6 +616,7 @@ export interface Advice {
   /** Nearby notables PoB can't (fully) measure, closest first. */
   unmeasured: { target: RefNode; points: number; path: number[]; weaponSet?: number; lines: string[]; dpsPercent: number; ehpPercent: number }[];
   move?: { refund: AdviceRefund; allocate: AdviceStep; netPerPoint: number; reason: string };
+  points?: PointsStatus;
   attributes: { totals: Record<string, { value: number; required: number }>; nodes: AttributeAdvice[]; changes: number };
 }
 

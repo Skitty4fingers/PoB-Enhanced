@@ -546,6 +546,22 @@ def set_attributes(body: AttributeChanges) -> Any:
     return svc().set_attributes([c.model_dump() for c in body.changes])
 
 
+class PointsOwned(BaseModel):
+    passive: int | None = Field(None, ge=0, le=200)
+    ascendancy: int | None = Field(None, ge=0, le=8)
+    clear: bool = False
+
+
+@router.get("/tree/points")
+def tree_points() -> Any:
+    return svc().call("points.get")
+
+
+@router.put("/tree/points")
+def set_tree_points(body: PointsOwned) -> Any:
+    return svc().set_points(body.passive, body.ascendancy, body.clear)
+
+
 @router.get("/advisor")
 def advisor(
     metric: Literal["balanced", "dps", "ehp"] = "balanced",

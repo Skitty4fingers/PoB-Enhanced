@@ -42,6 +42,7 @@ MUTATING = {
     "tree.convert",
     "reforge.apply",
     "skills.set_gem",
+    "points.set",
 }
 
 # Largest accepted reference .build file (they are typically 20-100 KB).
@@ -87,6 +88,7 @@ LABELS = {
     "tree.set_choice": "Change passive choice",
     "tree.convert": "Convert passive tree",
     "reforge.apply": "Try reforge outcome",
+    "points.set": "Set points you have",
     "config.set": "Change config",
     "config.custom_mods": "Change custom mods",
     "reference.apply_tree": "Apply guide tree",
@@ -432,9 +434,12 @@ class PoBService:
     def load(self, source: str, name: str | None = None) -> dict[str, Any]:
         """Load from XML, a share code, or a pobb.in / pastebin / poe.ninja link (paste or character page)."""
         xml = codec.resolve(source)
+        link = source.strip()
         with self.operation("Import build"):
             info = self.call("build.load_xml", xml=xml, name=name)
-        link = source.strip()
+            if market.is_character_url(link):
+                self._record_points()
+                info = self.info()
         if link.startswith(("http://", "https://")):
             self.source = link
             try:
@@ -524,7 +529,17 @@ class PoBService:
             if custom:
                 self.call("config.custom_mods", text=custom)
             quest_notes, choices = self._set_quest_rewards(rewards or [], config)
+            self._record_points()
         return {"info": self.info(), "notes": notes + quest_notes, "updated": update, "questChoices": choices}
+
+    def _record_points(self) -> None:
+        """A character from the game has spent the points it has: keep that as what it owns (see points.lua)."""
+        self.call("points.set", record=True)
+
+    def set_points(self, passive: int | None = None, ascendancy: int | None = None, clear: bool = False) -> Any:
+        """The passive and ascendancy points the character has, when PoB's estimate is wrong."""
+        with self.operation("Set points you have"):
+            return self.call("points.set", passive=passive, ascendancy=ascendancy, clear=clear or None)
 
     def _set_quest_rewards(
         self, rewards: list[dict[str, Any]], before: dict[str, Any]

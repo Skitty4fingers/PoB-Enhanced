@@ -679,6 +679,7 @@ def test_unread_passive_lines_are_reported(service):
     # Lines about the tree itself (a choice passive) are not missing stats.
     layout = service.tree_layout()
     assert not any(line.startswith("Select ") for n in layout["nodes"] for line in n.get("unread") or [])
+    service.set_points(ascendancy=8)  # nearby ones are ascendancy passives, only offered with points to spend
     plan = service.call("advisor.plan")
     assert plan["unmeasured"] and all(u["lines"] for u in plan["unmeasured"])
 
@@ -913,3 +914,42 @@ def test_reforge_limits(service):
         service.call("reforge.advise", text=jewel)
     with pytest.raises(EngineError, match="doesn't fit"):
         service.call("reforge.advise", slot="Gloves", text=RARE_RING.format(level=80, extra=""))
+
+
+def test_points_the_character_has(service):
+    service.new_build("Witch", "Infernalist", 40)
+    service.call("skills.add", gems=["Fireball 20/0"], makeMain=True)
+    status = service.call("points.get")
+    assert status["passive"]["estimated"] and not status["ascendancy"]["known"]
+    # Ascendancy trials can't be seen: none are assumed free, so the advisor doesn't suggest ascendancy passives.
+    assert status["ascendancy"]["free"] == 0
+    assert not any(s["target"].get("ascendancy") for s in service.advice("balanced")["steps"])
+    # An estimate is only a hint.
+    hint = next(f for f in service.call("health.check")["findings"] if f["area"] == "passive points")
+    assert hint["severity"] == "low" and hint["message"].startswith("Up to")
+
+    used = status["passive"]["used"]
+    service.set_points(passive=used + 2, ascendancy=2)
+    found = {f["area"]: f for f in service.call("health.check")["findings"]}
+    assert found["passive points"]["message"].startswith("2 unspent passive points")
+    assert found["ascendancy"]["message"] == "2 unspent ascendancy points"
+    assert service.advice("balanced")["points"]["ascendancy"]["free"] == 2
+
+    # Kept in the build file, and a level gained adds a point.
+    service.load(service.call("build.export_xml")["xml"])
+    service.call("build.set_level", level=41)
+    after = service.call("points.get")
+    assert after["passive"]["known"] and after["passive"]["available"] == used + 3
+    assert after["ascendancy"]["available"] == 2
+
+    # What a character from the game has spent is what it has.
+    service.call("points.set", record=True)
+    after = service.call("points.get")
+    assert after["passive"]["free"] == 0 and after["ascendancy"]["known"] and after["ascendancy"]["available"] == 0
+    assert not any(f["area"] in ("passive points", "ascendancy") for f in service.call("health.check")["findings"])
+    step = service.advice("balanced")["next"]
+    service.call("tree.allocate", ids=step["path"])
+    over = next(f for f in service.call("health.check")["findings"] if f["area"] == "passive points")
+    assert over["message"].startswith(f"{len(step['path'])} more passive point")
+    service.set_points(clear=True)
+    assert service.call("points.get")["passive"]["estimated"]

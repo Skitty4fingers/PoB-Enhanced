@@ -28,6 +28,7 @@ function M.info()
 		targetVersion = b.targetVersion,
 		pointsUsed = used,
 		ascendancyPointsUsed = ascUsed,
+		points = require("pobapi.api.points")._status(b),
 		mainSocketGroup = b.mainSocketGroup,
 		mainSkill = mainSkillName(b),
 		bandit = b.bandit,

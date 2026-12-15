@@ -108,6 +108,16 @@ function M.plan(params)
 	for _, id in pairs(spec.allocExtendedNodes or { }) do
 		granted[id] = true
 	end
+	-- Ascendancy points come from trials PoB can't see: only spend ones the character is known to have free.
+	local points = require("pobapi.api.points")._status(b)
+	local ascendancyOk = points.ascendancy.free > 0
+	local function allowed(path)
+		local asc = 0
+		for _, node in ipairs(path) do
+			if node.ascendancyName then asc = asc + 1 end
+		end
+		return asc == 0 or (ascendancyOk and asc <= points.ascendancy.free)
+	end
 
 	-- Candidate targets and the route to each.
 	local candidates = { }
@@ -121,7 +131,7 @@ function M.plan(params)
 		for node in pairs(missing) do
 			if node.type == "Notable" or node.type == "Keystone" or node.type == "Socket" then
 				local path = reference._routeTo(node, missing, weaponSets[node])
-				if path then
+				if path and allowed(path) then
 					candidates[#candidates + 1] = { target = node, path = path, weaponSet = weaponSets[node] }
 				end
 			end
@@ -137,7 +147,8 @@ function M.plan(params)
 				path = spec:GetAllocationPath(node, 0)
 			end
 			if not node.alloc and (node.type == "Notable" or node.type == "Keystone") and path and #path > 0
-				and #path <= maxPath and (not node.ascendancyName or node.ascendancyName == spec.curAscendClassName) then
+				and #path <= maxPath and (not node.ascendancyName or node.ascendancyName == spec.curAscendClassName)
+				and allowed(path) then
 				local set = { }
 				for _, pathNode in ipairs(path) do
 					set[pathNode] = true
@@ -246,6 +257,7 @@ function M.plan(params)
 		refunds = refunds,
 		unmeasured = unmeasured,
 		move = move,
+		points = points,
 		attributes = M._attributes(spec, calcFunc, baseOutput, measure),
 	}
 end

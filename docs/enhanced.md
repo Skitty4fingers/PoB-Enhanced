@@ -240,6 +240,7 @@ GET  /api/sockets?metric=&slot=&limit=     rune/soul core/idol worth and best le
 GET  /api/sockets/plan?metric=&maxSwaps=   combined socket swap plan (greedy, re-measured; nothing is changed)
 POST /api/skills/{group}/gems/{index}       {name?, level?, quality?, enabled?}
 GET  /api/build/source  POST /api/build/refresh   re-import from the source link, keeping config
+GET|PUT /api/tree/points {passive?, ascendancy?, clear?}   points the character has (recorded on import)
 GET  /api/budget                            Spirit used/free, totems affordable vs cap, DPS across all totems
 POST /api/items/check   {text, slot?}       check before you buy: verdict, every skill, Spirit/totems, warnings
 GET  /api/check                             build health check: problems worst first, each with a fix

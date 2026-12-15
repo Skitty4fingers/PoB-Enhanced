@@ -16,17 +16,6 @@ local function equipped(b, slotName)
 	return slot and slot.selItemId and slot.selItemId ~= 0 and b.itemsTab.items[slot.selItemId] or nil
 end
 
--- Passive points a character of `level` has with the campaign's quest rewards done (PoB's own estimate).
-local function pointsAvailable(b, level, extra)
-	local quest = 0
-	for _, act in ipairs(b.acts or { }) do
-		if (act.level or 1) <= level then
-			quest = math.max(quest, act.questPoints or 0)
-		end
-	end
-	return math.max(level - 1, 0) + quest + (extra or 0)
-end
-
 function M.check()
 	local b = session.build()
 	local out = b.calcsTab.mainOutput or { }
@@ -58,29 +47,36 @@ function M.check()
 			b.spec.treeVersion:gsub("_", "."), (latestTreeVersion:gsub("_", "."))),
 			"Convert it on the Tree tab (you can undo it)", "tree")
 	end
-	-- A weapon set point is spent once for a node in every set, so only the most used set costs points (as PoB counts).
-	local used, ascUsed, _, _, ws1, ws2, ws3 = b.spec:CountAllocNodes()
-	ws1, ws2, ws3 = ws1 or 0, ws2 or 0, ws3 or 0
-	local normal = used - (ws1 + ws2 + ws3 - math.max(ws1, ws2, ws3))
-	local available = pointsAvailable(b, level, out.ExtraPoints)
-	if normal < available then
-		local unspent = available - normal
+	local points = require("pobapi.api.points")._status(b)
+	local normal, available, unspent = points.passive.used, points.passive.available, points.passive.free
+	if unspent > 0 and points.passive.known then
 		add(unspent >= 5 and "high" or unspent >= 2 and "medium" or "low", "passive points",
-			("%d unspent passive point%s (%d of %d spent at level %d, with the campaign's quest points)"):format(
-				unspent, unspent == 1 and "" or "s", normal, available, level),
+			("%d unspent passive point%s (%d of the %d you have)"):format(unspent, unspent == 1 and "" or "s", normal, available),
 			"Spend them: the Tree tab's advisor shows where the next point should go", "tree")
-	elseif normal > available + 1 then
+	elseif unspent > 0 then
+		-- PoB's estimate counts every quest that gives points, and characters often skip one: only a hint.
+		add("low", "passive points",
+			("Up to %d unspent passive point%s, if you have done every quest that gives them (%d of about %d at level %d)"):format(
+				unspent, unspent == 1 and "" or "s", normal, available, level),
+			"Spend them, or set how many points you have in the Tree tab's advisor", "tree")
+	elseif unspent < 0 and points.passive.known then
+		add("medium", "passive points", ("%d more passive point%s allocated than the %d you have"):format(-unspent, unspent == -1 and "" or "s", available),
+			"Refund some on the Tree tab (the advisor's Move a point shows the cheapest), or correct the number in the header", "tree")
+	elseif unspent < -1 and points.passive.estimated then
 		add("low", "passive points", ("%d passive points spent but level %d gives about %d"):format(normal, level, available),
-			"Check the character level (header) or refund extra points", "tree")
+			"Check the character level (header), or set how many points you have in the Tree tab's advisor", "tree")
 	end
 	local ascClass = b.spec.curAscendClassName
 	if not ascClass or ascClass == "None" then
 		if level >= 30 then
 			add("medium", "ascendancy", "No ascendancy chosen", "Pick an ascendancy (New build, or Import your character)", nil)
 		end
-	elseif ascUsed < 8 and level >= 60 then
-		add("low", "ascendancy", ("%d of 8 ascendancy points allocated"):format(ascUsed),
-			"Allocate the rest when you have done the trials", "tree")
+	elseif points.ascendancy.free < 0 then
+		add("medium", "ascendancy", ("%d more ascendancy point%s allocated than the %d you have"):format(-points.ascendancy.free,
+			points.ascendancy.free == -1 and "" or "s", points.ascendancy.available), "Refund some on the Tree tab", "tree")
+	elseif points.ascendancy.free > 0 then
+		add("medium", "ascendancy", ("%d unspent ascendancy point%s"):format(points.ascendancy.free, points.ascendancy.free == 1 and "" or "s"),
+			"Spend them on the Tree tab", "tree")
 	end
 
 	-- Main skill and its supports.
