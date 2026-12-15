@@ -5,6 +5,8 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+- **Your ascendancy shows in the centre of the tree**, on its artwork, as in the game and the official planner. Its
+  passives used to be drawn far below the tree, where Fit never showed them.
 - **Path of Building 0.26.0** (upstream `dev` at 3d6df1a66): 1.0 changes to several gems and Brutality, more Knight and
   Master at Arms passives read, fixed attack times, 1.0 trade stats and item rolls kept on items with runes.
 - Skills a weapon or shield grants by itself (Parry, Dagger Stab) are found for each hand and use your level. Parry

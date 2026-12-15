@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, qs } from "../../api/client";
 import { pendingFocus } from "../../components/CommandPalette";
 import { useAdvice, useBuildMutation, useReference, useReferenceCompare, useTreeLayout } from "../../api/hooks";
-import type { Advice, Comparison, LayoutNode, SocketedJewel, TreeLayout, TreeNodeInfo } from "../../api/types";
+import type { Advice, Comparison, LayoutEdge, LayoutNode, SocketedJewel, TreeLayout, TreeNodeInfo } from "../../api/types";
 import { DeltaTable } from "../../components/DeltaTable";
 import { ErrorText } from "../../components/ErrorText";
 import { Modal } from "../../components/Modal";
@@ -102,10 +102,35 @@ function ChoiceDialog({ node, picked, onRemove, onClose }: {
   );
 }
 
-/** The layout without passives that the current choices leave off the tree. */
+/**
+ * The layout without passives that the current choices leave off the tree, with the build's ascendancy moved into
+ * the class circle. The tree data keeps each ascendancy far outside the main tree; like the game and the official
+ * planner, its passives are drawn on the ascendancy art in the centre.
+ */
 function visibleLayout(data: TreeLayout): TreeLayout {
   const shown = (n: LayoutNode) => !n.requires || n.requires.effect === data.choices?.[String(n.requires.node)];
-  return { ...data, nodes: data.nodes.filter(shown) };
+  let nodes = data.nodes.filter(shown);
+  let edges = data.edges;
+  let ascendancies = data.ascendancies;
+  const asc = data.ascendClassName ? ascendancies?.find((a) => a.name === data.ascendClassName) : undefined;
+  const cls = data.classes?.find((c) => c.name === data.className);
+  if (asc && cls) {
+    const dx = cls.x - asc.x, dy = cls.y - asc.y;
+    const moved = new Set<number>();
+    nodes = nodes.map((n) => {
+      if (n.ascendancy !== asc.name) return n;
+      moved.add(n.id);
+      return { ...n, x: n.x + dx, y: n.y + dy };
+    });
+    edges = edges.map((e): LayoutEdge => {
+      if (!moved.has(e[0]) || e.length !== 5) return e;
+      const [a, b, cx, cy, r] = e;
+      return [a, b, cx + dx, cy + dy, r];
+    });
+    // The class circle already shows this ascendancy's art.
+    ascendancies = ascendancies?.filter((a) => a !== asc);
+  }
+  return { ...data, nodes, edges, ascendancies };
 }
 
 function TreeUrlDialog({ onClose }: { onClose: () => void }) {
