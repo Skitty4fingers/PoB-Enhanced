@@ -525,6 +525,14 @@ function M.layout()
 					entry.choices[i].icon = option.icon
 				end
 			end
+			-- Class-dependent passives (1.0): another name, icon and stats for some classes or ascendancies. The layout
+			-- is cached for every build, so each version is listed and the current class picks one.
+			if treeNode.isSwitchable and treeNode.options then
+				entry.classOptions = { }
+				for owner, option in pairs(treeNode.options) do
+					entry.classOptions[owner] = { name = option.dn or option.name, icon = option.icon }
+				end
+			end
 			entry.requires = requirement(treeNode)
 			entry.unread = unread.lines(treeNode)
 			nodes[#nodes + 1] = entry

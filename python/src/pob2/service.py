@@ -1171,8 +1171,11 @@ class PoBService:
             for i in self.call("items.list", full=True)
             if i.get("jewelNodeId") and i.get("item")
         }
+        layout = _layout_cache[version]
+        cls, asc = tree.get("className"), tree.get("ascendClassName")
         return {
-            **_layout_cache[version],
+            **layout,
+            "nodes": [_for_class(n, cls, asc) for n in layout["nodes"]],
             "allocated": allocated,
             "jewels": jewels,
             "attributes": attributes,
@@ -1180,6 +1183,15 @@ class PoBService:
             "className": tree.get("className"),
             "ascendClassName": tree.get("ascendClassName"),
         }
+
+
+def _for_class(node: dict[str, Any], class_name: str | None, ascendancy: str | None) -> dict[str, Any]:
+    """A class-dependent passive (1.0) as the class sees it: its own name and icon (class first, then ascendancy)."""
+    options = node.get("classOptions")
+    if not options:
+        return node
+    option = options.get(class_name or "") or options.get(ascendancy or "")
+    return {**node, **{k: v for k, v in (option or {}).items() if v}}
 
 
 # Stats where lower is better (none so far: every compared stat is "more is better").

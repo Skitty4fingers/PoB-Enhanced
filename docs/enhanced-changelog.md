@@ -28,6 +28,9 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   ascendancy passives that are still locked. An import from the game now records the points the character has spent, and
   the header's Passives / Ascendancy counts can be clicked to set them. The advisor only spends ascendancy points known to
   be free, and an estimate is only a hint. New `GET|PUT /api/tree/points` and MCP tool `set_points`.
+- **Class-dependent passives show your class's version on the tree.** 1.0 has 175 passives that change for some classes
+  (a Duelist's Feel no Pain is Effortless Grace). Their stats were already right; the tree now draws their name and icon
+  for the build's class too.
 - Custom modifiers can be seen and changed again after a reload, undo or restart, and stay when a character is updated.
 - A poe.ninja link that can't be read says what to do instead of showing a 404.
 - **Gem advice only suggests supports you can get.** PoB's data keeps supports that 1.0 removed (Bleed, Poison, Armour

@@ -384,6 +384,8 @@ export interface LayoutNode {
   effect?: string;
   er?: number;
   options?: { name: string; icon: string }[];
+  /** Class-dependent passive: its version per class or ascendancy (the server already applies the build's). */
+  classOptions?: Record<string, { name?: string; icon?: string }>;
   choices?: PassiveChoice[];
   unread?: string[];
   /** Only on the tree while `node` has this effect picked (no `effect`: a placeholder shown before any pick). */

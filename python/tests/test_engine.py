@@ -953,3 +953,14 @@ def test_points_the_character_has(service):
     assert over["message"].startswith(f"{len(step['path'])} more passive point")
     service.set_points(clear=True)
     assert service.call("points.get")["passive"]["estimated"]
+
+
+def test_class_dependent_passives_show_the_class_version(service):
+    # 1.0 passives that are different for some classes: a Duelist's Feel no Pain is Effortless Grace.
+    service.new_build("Duelist", "Master at Arms", 61)
+    nodes = {n["id"]: n for n in service.tree_layout()["nodes"]}
+    assert nodes[44836]["name"] == "Effortless Grace" and nodes[44836]["icon"].endswith("newnewattackspeed.png")
+    assert nodes[47150]["name"] == "Stun Threshold"
+    assert service.call("tree.node", id=44836)["name"] == "Effortless Grace"
+    service.new_build("Mercenary", None, 61)
+    assert {n["id"]: n for n in service.tree_layout()["nodes"]}[44836]["name"] == "Feel no Pain"
