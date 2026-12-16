@@ -5,6 +5,11 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+- **Path of Building 0.26.0** (upstream `dev` at 732031fad): Enfeeble works again, Soul Eater gives 1% attack, cast and
+  warcry speed per stack (the 1.0 value), the Fox Idol no longer counts itself, Flame Breath's attack speed, Shock and
+  Awe, Scrap Collector and the Mud Burrower spectre are fixed. Corrupting Cry's Corrupted Blood stacks are gone from
+  Config until upstream reworks them. Trade price checks assume you'll add quality to what you buy.
+
 ## 0.2.5 (2026-12-15): six acts, your level and your points
 
 - **Quest rewards are the six acts of 1.0.** Config listed the 0.5 interludes and epilogue; it now has Acts 5 and 6
