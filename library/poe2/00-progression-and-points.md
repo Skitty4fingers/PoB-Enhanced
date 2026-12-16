@@ -5,9 +5,10 @@ never set the level and had no idea how many passive points such a character has
 None of this is in PoB's data — PoB knows the max is 123, not how many you have earned.
 
 > **Updated for 1.0** (11 December 2026), which replaced the interludes with
-> **Acts 5 and 6**. The Act 5 and 6 rows come from one source, maxroll's 1.0
-> permanent stats guide (12 December 2026). When one of them decides an answer,
-> say it has one source.
+> **Acts 5 and 6**. The Act 4–6 rows were checked on 15 December 2026 against
+> four 1.0 guides (maxroll, outputlag, exilecompanion, poe2db). They agree on
+> the totals; where they disagree on a source of points it is noted in the table.
+> Path of Building's quest list (Config tab) follows these tables.
 
 ## Campaign structure
 
@@ -99,26 +100,27 @@ in the endgame (see [01-defences.md](01-defences.md)).
 ### Act 4 — 4 points
 | Quest | Reward |
 |---|---|
-| Omniphobia, Fear Manifest | +2 passive points |
+| Omniphobia, Fear Manifest (Journey's End) | +2 passive points |
 | Trial of the Ancestors (kill Yama the White, speak to Hinekora) | +2 passive points |
 | Silent Hall | +5% maximum mana |
 | Three Trials | three separate choices: +5 attributes **or** +5 elemental resistance each |
 | Abandoned Prison | choice: +30% mana **or** +30% life recovery from flasks |
-| The Great White One | choice: armour/evasion or hybrid defences |
+| The Great White One (Shark Fin to Kaimana) | choice: armour/evasion or hybrid defences |
+| The Blind Beast (Isle of Kin) | unclear: one guide says +10% lightning resistance, one +2 passive points (it gave the points in 0.5); most list nothing. Not in PoB's list |
 
-### Act 5 — 4 points (one source)
+### Act 5 — 4 points
 | Quest | Reward |
 |---|---|
 | The Grand Arena, Dear Veronica (Thrax, Cyclops of Thrarthus) | +2 passive points |
-| Den of Pleasure (Armando, the Showman) | +2 passive points |
+| Den of Pleasure (Armando, the Showman) | +2 passive points (poe2dex alone credits another boss) |
 | The Blighted (Blighted Crypt, consume the Gemcrust Skull) | +40 spirit |
-| Restoring the Supply (Cisterns) | +5% maximum life |
+| Restoring the Supply (Cisterns, drink the Mysterious Vial) | 5% increased maximum life |
 
-### Act 6 — 4 points (one source)
+### Act 6 — 4 points
 | Quest | Reward |
 |---|---|
 | Oriana's Dream (Oriana, the Fractured) | +2 passive points |
-| Speak to Doryani at the Ziggurat Refuge after the campaign | +2 passive points |
+| The Beast (Nexus of Nightmare) | +2 passive points. Two guides give this book to Doryani in the Ziggurat Refuge after the campaign instead; either way it is the act's other 2 |
 
 ### Ascendancy points
 
@@ -156,7 +158,7 @@ base amount, so a low-level character has very little:
 |---|---|
 | Act 1 (The King in the Mist) | 30 |
 | Act 3 (Ignagduk) | 60 |
-| Act 5 (The Blighted) | 100 (one source; in 0.5 the last 40 came from Lythara in Interlude 3) |
+| Act 5 (The Blighted, Gemcrust Skull) | 100 (in 0.5 the last 40 came from Lythara in Interlude 3) |
 
 Gear adds more: body armours, amulets and sceptres can roll spirit (see
 [04-skills-and-gems.md](04-skills-and-gems.md)).
@@ -169,8 +171,7 @@ keystone (1.0) sets spirit to 0.
 
 1. **Set the level.** If a level is asked for, call `set_level` — it changes every
    number PoB reports, and leaving it at 1 makes the whole answer wrong.
-2. **State the point budget** and what campaign progress it assumes. For Acts 5
-   and 6, say the quest rewards have one source.
+2. **State the point budget** and what campaign progress it assumes.
 3. **Check Spirit** before suggesting reserved buffs.
 4. **Remember the resistance penalty grows each act**, to -60% in the endgame.
    Quest rewards are the first fix available, gear the second.
@@ -179,6 +180,10 @@ keystone (1.0) sets spirit to 0.
 
 - Maxroll, permanent stats from the campaign (1.0, read 2026-12-12):
   <https://maxroll.gg/poe2/getting-started/permanent-stats-from-campaign>
+- outputlag, 1.0 permanent campaign buffs checklist (verified on 1.0, 2026-12-12):
+  <https://outputlag.com/guides/path-of-exile-2-permanent-campaign-buffs-rewards-checklist/>
+- exilecompanion campaign rewards (December 2026): <https://exilecompanion.com/poe2-campaign-guide/rewards>
+- poe2db quests: <https://poe2db.tw/us/Quest>; poe2dex act tracker: <https://poe2dex.com/acts>
 - Maxroll, Trials of Ascendancy (1.0, 11 December 2026), and poe2wiki's
   Ascension trials page for the trial locations.
 - Resistance penalty by act: PoB's 1.0 config option and maxroll's 1.0 defence

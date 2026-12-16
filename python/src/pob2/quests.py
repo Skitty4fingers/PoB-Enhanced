@@ -26,6 +26,20 @@ PAGE_QUESTS = {
     64768: "questAct 4Abandoned PrisonGoddess of Justice",
 }
 
+# 1.0 rewards whose page id isn't known yet, found by their text instead (lines as _lines gives them, without
+# "maximum", which the page and PoB don't always both write).
+TEXT_QUESTS = {
+    ("5% increased life",): "questAct 5CisternsRestoring the Supply",
+    ("+40 to spirit",): "questAct 5Blighted CryptThe Blighted",
+}
+
+
+def quest_option(reward_id: int, text: str) -> str | None:
+    """PoB's config option for a reward on the page: by its id, else by its text (None when neither is known)."""
+    if reward_id in PAGE_QUESTS:
+        return PAGE_QUESTS[reward_id]
+    return TEXT_QUESTS.get(tuple(line.replace("maximum ", "") for line in _lines(text)))
+
 
 def _lines(text: str) -> list[str]:
     """Stat lines without the wording differences between poe.ninja and PoB."""

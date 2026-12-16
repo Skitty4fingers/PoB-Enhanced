@@ -799,9 +799,8 @@ def test_import_page_fills_in_missing_skills_and_weapons(service):
 
 def test_import_page_sets_quest_rewards(service):
     options = {c["var"]: c for c in service.call("config.list", all=True)}
-    assert set(quests.PAGE_QUESTS.values()) == {var for var in options if var.startswith("questAct")}, (
-        "PoB's quests changed: update PAGE_QUESTS"
-    )
+    known = set(quests.PAGE_QUESTS.values()) | set(quests.TEXT_QUESTS.values())
+    assert known == {var for var in options if var.startswith("questAct")}, "PoB's quests changed: update PAGE_QUESTS"
     link = "https://poe.ninja/poe2/profile/acc-1234/standard/character/Quester"
     service.new_build(class_name="Duelist", level=50)
     service.call("config.set", values={var: False for var in options if options[var]["type"] == "check"})
@@ -816,6 +815,7 @@ def test_import_page_sets_quest_rewards(service):
         {"id": 9654, "status": "missing", "text": ""},
         {"id": 48343, "status": "earned", "title": "Not in PoB yet", "text": "+7 to maximum Life"},
         {"id": 55625, "status": "upcoming", "text": ""},
+        {"id": 41001, "status": "earned", "title": "Gemcrust Skull", "text": "+40 to Maximum Spirit"},
     ]
     result = service.import_page(link, code, [], [], rewards)
 
@@ -824,6 +824,7 @@ def test_import_page_sets_quest_rewards(service):
 
     now = values()
     assert now["questAct 1ClearfellBeira"] is True and not now[mana]
+    assert now["questAct 5Blighted CryptThe Blighted"] is True and not now["questAct 5CisternsRestoring the Supply"]
     assert "Charm Effect Duration" in now[charm] and now[tattoo] == "+5 to Dexterity"
     assert [c["var"] for c in result["questChoices"]] == [draught]
     assert "+7 to maximum Life" in service.call("config.custom_mods")["text"]
@@ -974,3 +975,12 @@ def test_items_above_the_character_level_are_flagged(service):
     assert check["warnings"][0].startswith("Needs level 76")
     uniques = [r for g in service.call("gear.uniques", limit=50) for r in g["items"]]
     assert uniques and all((r.get("levelRequirement") or 0) <= 64 for r in uniques)
+
+
+def test_quest_rewards_are_the_six_acts_of_1_0(service):
+    labels = [c["label"] for c in service.call("config.list", all=True) if c["var"].startswith("quest")]
+    assert not [label for label in labels if "Interlude" in label or "Epilog" in label]
+    assert any(label.startswith("Act 5") for label in labels)
+    # 4 weapon-set points per act, 24 in all: a level 100 character has 99 + 24.
+    service.new_build(class_name="Duelist", level=100)
+    assert service.call("points.get")["passive"]["available"] == 123

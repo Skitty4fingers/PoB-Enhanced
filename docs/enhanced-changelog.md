@@ -5,6 +5,12 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+## 0.2.5 (2026-12-15): six acts, your level and your points
+
+- **Quest rewards are the six acts of 1.0.** Config listed the 0.5 interludes and epilogue; it now has Acts 5 and 6
+  (Act 5: 5% maximum life in the Cisterns and +40 Spirit from the Gemcrust Skull), and Act 4's points come from
+  Omniphobia. Still 24 passive points and 100 Spirit, but PoB's point estimate now follows the 1.0 acts. Importing from a
+  character page sets the Act 5 rewards too. Saved picks for Acts 1–4 are kept. (`patches/poe2/0007`)
 - **Shopping stays at your level.** Trade searches, trade links and unique suggestions only show items the character
   can equip now (the site's level filter; a listing's own requirement, runes included, is read too). Checking an item
   above your level warns "Needs level 76: the character is level 64".

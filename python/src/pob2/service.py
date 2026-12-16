@@ -554,7 +554,7 @@ class PoBService:
         notes, ask, unknown = [], [], []
         for reward in rewards:
             earned, text = reward["status"] == "earned", reward.get("text") or ""
-            option = options.get(quests.PAGE_QUESTS.get(reward["id"], ""))
+            option = options.get(quests.quest_option(reward["id"], text) or "")
             if option is None:
                 if earned and text.strip():
                     unknown += [line.strip() for line in text.splitlines() if line.strip()]
