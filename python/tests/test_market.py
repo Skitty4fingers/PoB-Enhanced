@@ -127,3 +127,19 @@ def test_profile_url_resolution(monkeypatch):
     assert codec.resolve(link) == xml
     assert "/poe2/api/profile/characters/Exile-1234/forbiddenrites/SomeChar/model/" in calls[0]
     assert market.character_league(link) == "Forbidden Rites"
+
+
+def test_trade_searches_stop_at_the_character_level():
+    q = market.with_max_level(market.unique_query("Perfidy"), 64)
+    assert q["query"]["filters"]["req_filters"]["filters"]["lvl"] == {"max": 64}
+    assert market.with_max_level(q, None) is q
+    item = {
+        "rarity": "Rare",
+        "name": "Golem Scalpel",
+        "baseType": "Ancestral Sword",
+        "typeLine": "Ancestral Sword",
+        "ilvl": 81,
+        "requirements": [{"name": "[Level]", "values": [["76", 0]]}, {"name": "[Strength|Str]", "values": [["78", 1]]}],
+        "explicitMods": ["+11 to Maximum Rage"],
+    }
+    assert "Requires: Level 76" in market.listing_text(item).splitlines()

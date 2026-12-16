@@ -836,7 +836,7 @@ class PoBService:
         result = dict(cached)
         league = self.league(league)
         if league and result.get("tradeQuery"):
-            result["tradeUrl"] = market.trade_url(league, result["tradeQuery"])
+            result["tradeUrl"] = self._trade_url(league, result["tradeQuery"])
             result["league"] = league
         return result
 
@@ -872,7 +872,7 @@ class PoBService:
                 if max_price is not None and row.get("priceDivine") is not None and row["priceDivine"] > max_price:
                     continue
                 if league:
-                    row["tradeUrl"] = market.trade_url(league, market.unique_query(item["name"], item.get("baseName")))
+                    row["tradeUrl"] = self._trade_url(league, market.unique_query(item["name"], item.get("baseName")))
                 items.append(row)
             if items:
                 out.append({"slot": group["slot"], "items": items[:8]})
@@ -883,6 +883,13 @@ class PoBService:
             return market.unique_prices(league)["rates"]
         except Exception:  # noqa: BLE001 - only used to convert non-divine prices
             return {}
+
+    def _for_level(self, query: dict[str, Any]) -> dict[str, Any]:
+        """A trade query limited to items the character's level lets it equip."""
+        return market.with_max_level(query, self.info().get("level"))
+
+    def _trade_url(self, league: str, query: dict[str, Any]) -> str:
+        return market.trade_url(league, self._for_level(query))
 
     def _measure_listings(
         self, entries: list[dict[str, Any]], slot: str | None, metric: str, rates: dict[str, float]
@@ -896,6 +903,8 @@ class PoBService:
             try:
                 check = self.check_item(text, slot if slot and not slot.startswith("Ring") else None)
             except Exception:  # noqa: BLE001 - unparsable listing: skip it
+                continue
+            if check.get("levelShort"):  # the site's level filter missed it (or the query had none)
                 continue
             main = next((s for s in check["skills"] if s.get("isMain")), None)
             dps = (main or {}).get("percent") or 0.0
@@ -955,7 +964,7 @@ class PoBService:
             query = self.gear_slot(slot, metric, league).get("tradeQuery")
             if not query:
                 raise ValueError("PoB can't weight trade searches for this slot")
-        query = market.with_status(market.with_max_price(query, max_price), buy_now)
+        query = self._for_level(market.with_status(market.with_max_price(query, max_price), buy_now))
         rates = self._trade_rates(league)
         entries = market.trade_search(league, query, limit, weighted=weighted)
         rows = self._measure_listings(entries, slot, metric, rates)
@@ -968,7 +977,7 @@ class PoBService:
             "buyNow": buy_now,
             "maxPrice": max_price,
             "rates": rates,
-            "tradeUrl": market.trade_url(league, query),
+            "tradeUrl": self._trade_url(league, query),
             "searched": len(entries),
             "listings": rows,
         }
@@ -994,7 +1003,7 @@ class PoBService:
         searched, picks, errors = [], [], []
         for row in rows[: max(1, slots)]:
             slot = row["slot"]
-            query = market.with_status(market.with_max_price(row["tradeQuery"], max_price), buy_now)
+            query = self._for_level(market.with_status(market.with_max_price(row["tradeQuery"], max_price), buy_now))
             try:
                 entries = market.trade_search(league, query, per_slot)
             except Exception as exc:  # noqa: BLE001 - one slot failing must not lose the others
@@ -1007,7 +1016,7 @@ class PoBService:
                     "slot": slot,
                     "listings": len(entries),
                     "upgrades": len(good),
-                    "tradeUrl": market.trade_url(league, query),
+                    "tradeUrl": self._trade_url(league, query),
                 }
             )
             picks.append({"slot": slot, "headroom": row.get("headroom"), "current": row.get("item"), "items": good[:5]})
@@ -1049,7 +1058,7 @@ class PoBService:
                     row["priceDivine"] = price["divine"]
                     row["price"] = market.format_price(price["divine"], prices["rates"])
                 if league:
-                    row["tradeUrl"] = market.trade_url(league, market.unique_query(s["name"]))
+                    row["tradeUrl"] = self._trade_url(league, market.unique_query(s["name"]))
                 rows.append(row)
             sockets.append({**sock, "suggestions": rows})
         plan = data.get("plan")
@@ -1062,7 +1071,7 @@ class PoBService:
                     row["priceDivine"] = price["divine"]
                     row["price"] = market.format_price(price["divine"], prices["rates"])
                 if league:
-                    row["tradeUrl"] = market.trade_url(league, market.unique_query(step["name"]))
+                    row["tradeUrl"] = self._trade_url(league, market.unique_query(step["name"]))
                 steps.append(row)
             plan = {**plan, "steps": steps}
         return {
@@ -1087,7 +1096,7 @@ class PoBService:
         )
         league = self.league(league)
         if league and result.get("tradeQuery"):
-            result["tradeUrl"] = market.trade_url(league, result["tradeQuery"])
+            result["tradeUrl"] = self._trade_url(league, result["tradeQuery"])
         return result
 
     def reforge_advice(

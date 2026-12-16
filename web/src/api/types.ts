@@ -286,6 +286,8 @@ export interface ItemCheck {
   warnings: string[];
   budget: { before: BudgetSummary; after: BudgetSummary };
   lostSkills: string[];
+  /** The item needs a higher level than the character has. */
+  levelShort?: { need: number; have: number };
   skills: { group: number; name: string; isMain?: boolean; before: number; after: number; percent?: number; totemsBefore?: number; totemsAfter?: number; lost?: boolean }[];
   defence: Record<string, { before: number; after: number }>;
   caveat: string;

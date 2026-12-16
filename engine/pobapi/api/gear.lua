@@ -343,8 +343,10 @@ function M.uniques(params)
 	local calcFunc, _, measure = measurer(b, metric)
 	local slots = adviceSlots(b)
 	local bySlot, best = { }, { }
+	local level = b.characterLevel or 100
 	for name, item in pairs(main.uniqueDB.list) do
-		if item.base and not item.base.flask then
+		-- Only what the character can wear at its level.
+		if item.base and not item.base.flask and (item.requirements and item.requirements.level or 0) <= level then
 			local top
 			for _, s in ipairs(slots) do
 				if b.itemsTab:IsItemValidForSlot(item, s.name) and not (s.item and s.item.title == item.title) then

@@ -471,6 +471,12 @@ local function checkSlot(b, item, slotName, calc)
 			lostSkills[#lostSkills + 1] = ge and ge.name or "?"
 		end
 	end
+	-- The game won't let the character wear it yet (the requirement includes runes and other augments).
+	local needLevel = item.requirements and item.requirements.level or 0
+	local levelShort = needLevel > (b.characterLevel or 1) and { need = needLevel, have = b.characterLevel } or nil
+	if levelShort then
+		table.insert(cmp.warnings, 1, ("Needs level %d: the character is level %d, so it can't be equipped yet"):format(needLevel, b.characterLevel))
+	end
 	if #lostSkills > 0 then
 		cmp.warnings[#cmp.warnings + 1] = "Removes skills granted by " .. (current and current.name or "the current item") .. ": " .. table.concat(lostSkills, ", ")
 	end
@@ -515,6 +521,7 @@ local function checkSlot(b, item, slotName, calc)
 		unsupported = calc.unsupported,
 		budget = { before = cmp.before, after = cmp.after },
 		lostSkills = lostSkills,
+		levelShort = levelShort,
 		skills = skills,
 		defence = defence,
 		caveat = "PoB's calculation for your current Config settings. Skills the new item grants are not counted until it is equipped; skills the replaced item granted are removed.",

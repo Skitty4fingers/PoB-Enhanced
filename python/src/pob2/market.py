@@ -322,6 +322,16 @@ def trade_search(
     return out
 
 
+def with_max_level(query: dict[str, Any], level: int | None) -> dict[str, Any]:
+    """Copy of a trade query for items a character of `level` can equip (level requirement at most `level`)."""
+    if not level:
+        return query
+    q = json.loads(json.dumps(query))
+    filters = q["query"].setdefault("filters", {})
+    filters.setdefault("req_filters", {"filters": {}}).setdefault("filters", {})["lvl"] = {"max": int(level)}
+    return q
+
+
 def with_max_price(query: dict[str, Any], divine: float | None) -> dict[str, Any]:
     """Copy of a trade query restricted to listings priced at most `divine` (any currency, via divine equivalent)."""
     if divine is None:
@@ -359,6 +369,11 @@ def listing_text(item: dict[str, Any]) -> str:
     lines.append(_clean(item.get("typeLine") or base) if rarity != "RARE" else _clean(base))
     if item.get("ilvl"):
         lines.append(f"Item Level: {item['ilvl']}")
+    # The level the listing really needs (with its runes and other augments): PoB would otherwise use the base's.
+    for req in item.get("requirements") or []:
+        values = req.get("values") or []
+        if _clean(str(req.get("name") or "")).strip("[]") == "Level" and values and str(values[0][0]).isdigit():
+            lines.append(f"Requires: Level {values[0][0]}")
     implicit = [_clean(m["description"]) if isinstance(m, dict) else _clean(m) for m in item.get("implicitMods") or []]
     for key in ("enchantMods",):
         implicit += [_clean(m) for m in item.get(key) or []]

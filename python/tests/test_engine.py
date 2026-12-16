@@ -964,3 +964,13 @@ def test_class_dependent_passives_show_the_class_version(service):
     assert service.call("tree.node", id=44836)["name"] == "Effortless Grace"
     service.new_build("Mercenary", None, 61)
     assert {n["id"]: n for n in service.tree_layout()["nodes"]}[44836]["name"] == "Feel no Pain"
+
+
+def test_items_above_the_character_level_are_flagged(service):
+    service.new_build("Mercenary", None, 64)
+    sword = "Rarity: Rare\nGolem Scalpel\nAncestral Sword\nRequires: Level 76\nItem Level: 81\n+11 to Maximum Rage"
+    check = service.check_item(sword)
+    assert check["levelShort"] == {"need": 76, "have": 64}
+    assert check["warnings"][0].startswith("Needs level 76")
+    uniques = [r for g in service.call("gear.uniques", limit=50) for r in g["items"]]
+    assert uniques and all((r.get("levelRequirement") or 0) <= 64 for r in uniques)
