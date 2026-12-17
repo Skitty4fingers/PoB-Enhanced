@@ -20,6 +20,10 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   warcry speed per stack (the 1.0 value), the Fox Idol no longer counts itself, Flame Breath's attack speed, Shock and
   Awe, Scrap Collector and the Mud Burrower spectre are fixed. Corrupting Cry's Corrupted Blood stacks are gone from
   Config until upstream reworks them. Trade price checks assume you'll add quality to what you buy.
+- **Path of Building 0.26.0** (upstream `dev` at 01b8050f8): skill tags (attack, melee, projectile, area, duration...)
+  now come from the game's skill data, not hand-kept lists, so more skills pick up the right supports and passives.
+  Herald buffs no longer borrow your weapon's attack speed, and Herald of Ash's buff no longer counts as dealing damage:
+  gem advice judges its supports by what they do for the build.
 
 ## 0.2.5 (2026-12-15): six acts, your level and your points
 
