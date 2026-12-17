@@ -12,6 +12,10 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
   profiles, and a share code pasted there opens in Compare. Refreshes every 3 minutes; HC league too. New MCP tool
   `castles` (filter by faction, holder, front line or flags; sort by contested, weakest, strongest, recent...) and
   `GET /api/castles`.
+- **The War map shades each faction's territory** (the blocks nearest its castles) and pulses castles under attack.
+  If GGG's castle art has been extracted from a local game install into the data folder (`castle-art/`), markers use
+  the game's castle icon and blood moon badge, and castles show their faction's town painting. The art is never in
+  the repo or images; `GET /api/castles/art/{name}` serves it when present, and `/api/castles` lists what's there.
 - **Path of Building 0.26.0** (upstream `dev` at 732031fad): Enfeeble works again, Soul Eater gives 1% attack, cast and
   warcry speed per stack (the 1.0 value), the Fox Idol no longer counts itself, Flame Breath's attack speed, Shock and
   Awe, Scrap Collector and the Mud Burrower spectre are fixed. Corrupting Cry's Corrupted Blood stacks are gone from

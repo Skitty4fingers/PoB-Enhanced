@@ -119,3 +119,31 @@ def test_castle_areas_and_route(service, feed):
         workspaces.registry._services.pop(workspaces.DEFAULT, None)
     assert [c["index"] for c in body["castles"]] == [0, 1, 2, 3]
     assert set(body["areas"]) == {"Ezomyte", "Maraketh", "Karui"}
+
+
+def test_art_is_optional_and_name_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(castles, "art_dir", lambda: tmp_path / "castle-art")
+    assert castles.art_files() == []
+    (tmp_path / "castle-art").mkdir()
+    (tmp_path / "castle-art" / "castle.webp").write_bytes(b"RIFF")
+    (tmp_path / "castle-art" / "notes.txt").write_text("x")
+    assert castles.art_files() == ["castle.webp"]
+    assert castles.art_path("castle.webp") == tmp_path / "castle-art" / "castle.webp"
+    assert castles.art_path("missing.webp") is None
+    assert castles.art_path("../castle.webp") is None
+
+
+def test_art_route(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from pob2.web.app import create_app
+
+    monkeypatch.setattr(castles, "art_dir", lambda: tmp_path)
+    (tmp_path / "castle.webp").write_bytes(b"RIFFdata")
+    with TestClient(create_app(with_mcp=False)) as client:
+        r = client.get("/api/castles/art/castle.webp")
+        assert r.status_code == 200 and r.content == b"RIFFdata" and r.headers["content-type"] == "image/webp"
+        assert client.get("/api/castles/art/nope.webp").status_code == 404
+        assert client.get("/api/castles/art/..secret.webp").status_code == 404
+        # An encoded slash never reaches the route (the page fallback or a 404 answers): nothing outside is read.
+        assert client.get("/api/castles/art/..%2Fsecret.webp").headers["content-type"] != "image/webp"

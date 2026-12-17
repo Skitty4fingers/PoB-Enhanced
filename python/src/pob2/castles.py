@@ -11,8 +11,10 @@ from poe.ninja with the bookmark button (see web/src/api/ninja.ts).
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -23,6 +25,10 @@ from pob2 import market
 API = "https://web.poecdn.com/api/endgame-castles/"
 FACTIONS = ("Ezomyte", "Maraketh", "Karui")
 TTL = 180  # the API's own Cache-Control is ~190 s
+# GGG's castle art (castle icon, blood moon, faction town and title art) as WebP, extracted from a local game install
+# into <data>/castle-art by a script kept outside this repo. Never shipped: without it the War tab draws plain markers.
+ART_DIR = "castle-art"
+ART_NAME = re.compile(r"^[a-z0-9-]{1,40}\.webp$")
 Sort = Literal["contested", "weakest", "strongest", "commanders", "recent", "oldest", "index"]
 
 
@@ -180,3 +186,22 @@ def query(
 def areas_by_faction(areas: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """PoB's castle areas (worker data.castleAreas) keyed by the faction that holds them; other war areas by key."""
     return {a["key"]: {k: a[k] for k in ("name", "level", "description", "bosses", "monsters")} for a in areas}
+
+
+def art_dir() -> Path:
+    from pob2 import workspaces  # late: workspaces imports the service, which imports this module
+
+    return workspaces.registry.root / ART_DIR
+
+
+def art_files() -> list[str]:
+    """Names of the castle art files present in the data folder (empty when none were installed)."""
+    d = art_dir()
+    return sorted(p.name for p in d.glob("*.webp") if ART_NAME.match(p.name)) if d.is_dir() else []
+
+
+def art_path(name: str) -> Path | None:
+    if not ART_NAME.match(name):
+        return None
+    path = art_dir() / name
+    return path if path.is_file() else None

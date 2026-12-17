@@ -817,6 +817,7 @@ class PoBService:
             "summary": state["summary"],
             "castles": found,
             "areas": {f: areas[f] for f in sorted({c["faction"] for c in found if c["faction"] in areas})},
+            "art": castles.art_files(),
             "note": "relative_strength is GGG's own 0-1 rating. To study a holder's build, open their poe.ninja "
             "profile (profiles.ninja) and import the character with the PoB bookmark, or ask the user for a "
             "character share code or pobb.in link for compare_with_build.",

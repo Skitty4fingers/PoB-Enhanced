@@ -659,6 +659,19 @@ def castle_war(league: str | None = None) -> Any:
     return svc().castles(league, sort="index", limit=1000)
 
 
+@router.get("/castles/art/{name}")
+def castle_art(name: str) -> Any:
+    """Castle art installed in the data folder (see castles.ART_DIR); 404 when it isn't there."""
+    from fastapi.responses import FileResponse, JSONResponse
+
+    from pob2 import castles
+
+    path = castles.art_path(name)
+    if path is None:
+        return JSONResponse({"error": f"No castle art {name!r}", "code": "not_found"}, status_code=404)
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @router.get("/budget")
 def budget() -> Any:
     return svc().budget()

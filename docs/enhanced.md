@@ -251,7 +251,8 @@ GET|PUT|DELETE /api/compare {source}   POST /api/compare/copy {what, slot?}   co
 GET  /api/designer?slot=&metric=&itemLevel=&league=  best rare for a slot from the mod pool, with a trade URL
 GET  /api/gear/jewels?metric=&slot=&league=  best unique jewels (and variant) per allocated socket
 GET  /api/art                               item icon URLs by unique name and base type
-GET  /api/castles?league=                  Conquerors castle war: every castle, summary, faction castle areas
+GET  /api/castles?league=                  Conquerors castle war: every castle, summary, faction castle areas, art
+GET  /api/castles/art/{name}               castle art from <data>/castle-art (404 when not installed)
 GET  /api/revision              increments whenever the build changes
 ```
 
@@ -309,6 +310,14 @@ The **War** tab and the `castles` tool read GGG's public castles API
 Each castle gets `held_hours`, `enemy_neighbours` and `frontline` worked out from the feed, and profile links for its
 holder. `flags` lists the flags GGG sends as set. The boss and monsters of each faction's castle
 (Rathmire, Lazarin, Morukoa) come from PoB's `WorldAreas` data through the worker's `data.castleAreas`.
+
+The map shades each block by the faction of the nearest castle (within about 3 blocks). There is no real Atlas
+picture to draw on: the game generates the Atlas terrain, and its data tables hold no castle positions.
+
+**Castle art (optional).** GGG's castle icon, blood moon icon and faction town and title art can be extracted
+from a local PoE2 install as WebP into `<POB2_DATA>/castle-art/` (`castle.webp`, `bloodmoon.webp`,
+`town-<faction>.webp`, `title-<faction>.webp`). The map uses them when present. They are GGG's art: they are not in
+this repo or in any image, and the extraction script is kept outside the repo.
 
 Holders' builds are not fetched: poe.ninja keeps its character API for its own site. Open the holder's poe.ninja
 profile from the castle panel and use the Import bookmark, or paste a share code to compare.

@@ -973,5 +973,7 @@ export interface CastleWar {
   };
   castles: CastleInfo[];
   areas: Record<string, CastleArea>;
+  /** Castle art files installed on the server (GGG's art, extracted locally; empty in public builds). */
+  art: string[];
   note: string;
 }
