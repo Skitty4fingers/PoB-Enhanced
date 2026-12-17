@@ -197,6 +197,7 @@ Setup for ChatGPT (Codex CLI and the ChatGPT app), Gemini (Antigravity, Gemini C
 | Saved builds | `save_build`, `list_saved_builds`, `open_saved_build`, `delete_saved_build` |
 | Compare | `compare_with_build`, `copy_from_compared_build` |
 | Knowledge | `library` (PoE2 facts PoB doesn't carry, from PoB Redux) |
+| Castle war | `castles` (live Conquerors of Wraeclast castles: holders, factions, strength, neighbours, bosses) |
 
 Resources: `pob://build/code`, `pob://build/xml`. Prompts: `analyze_build`, `optimize_passives`, `optimize_to_reference`.
 
@@ -250,6 +251,7 @@ GET|PUT|DELETE /api/compare {source}   POST /api/compare/copy {what, slot?}   co
 GET  /api/designer?slot=&metric=&itemLevel=&league=  best rare for a slot from the mod pool, with a trade URL
 GET  /api/gear/jewels?metric=&slot=&league=  best unique jewels (and variant) per allocated socket
 GET  /api/art                               item icon URLs by unique name and base type
+GET  /api/castles?league=                  Conquerors castle war: every castle, summary, faction castle areas
 GET  /api/revision              increments whenever the build changes
 ```
 
@@ -299,6 +301,17 @@ modified, and a patch upstream has absorbed is skipped with a warning. `worker.p
   status to `securable` (instant buyout). Requests are serialised and spaced out, and back off on 429.
 - **Unique jewels** tries every unique jewel and current variant per allocated socket. Skill-choice jewels only try
   the build's own skills, multi-pick jewels fill their picks greedily, and radius jewels are re-tried per socket.
+
+## Castle war
+
+The **War** tab and the `castles` tool read GGG's public castles API
+(`https://web.poecdn.com/api/endgame-castles/<league>`, cached 3 minutes; Standard has no war and returns an error).
+Each castle gets `held_hours`, `enemy_neighbours` and `frontline` worked out from the feed, and profile links for its
+holder. `flags` lists the flags GGG sends as set. The boss and monsters of each faction's castle
+(Rathmire, Lazarin, Morukoa) come from PoB's `WorldAreas` data through the worker's `data.castleAreas`.
+
+Holders' builds are not fetched: poe.ninja keeps its character API for its own site. Open the holder's poe.ninja
+profile from the castle panel and use the Import bookmark, or paste a share code to compare.
 
 ## Advisor
 

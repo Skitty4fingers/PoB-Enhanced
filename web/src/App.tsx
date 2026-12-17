@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Bot, CircleHelp, Gem, Network, Settings2, Shield, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Bot, Castle, CircleHelp, Gem, Network, Settings2, Shield, TrendingUp } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLiveRevision, useOverview } from "./api/hooks";
 import { ErrorText } from "./components/ErrorText";
@@ -17,6 +17,7 @@ import { SkillsTab } from "./features/skills/SkillsTab";
 import { TreeTab } from "./features/tree/TreeTab";
 import { UpgradesTab } from "./features/upgrades/UpgradesTab";
 import { HelpTab, WelcomeBanner } from "./features/help/HelpTab";
+import { WarTab } from "./features/war/WarTab";
 
 const TABS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "tree", label: "Tree", icon: <Network size={15} /> },
@@ -26,6 +27,7 @@ const TABS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "upgrades", label: "Upgrades", icon: <TrendingUp size={15} /> },
   { id: "reference", label: "Guide", icon: <BookOpen size={15} /> },
   { id: "compare", label: "Compare", icon: <ArrowLeftRight size={15} /> },
+  { id: "war", label: "War", icon: <Castle size={15} /> },
   { id: "ai", label: "AI / MCP", icon: <Bot size={15} /> },
   { id: "help", label: "Help", icon: <CircleHelp size={15} /> },
 ];
@@ -84,6 +86,7 @@ export default function App() {
             {tab === "upgrades" && <UpgradesTab />}
             {tab === "reference" && <ReferenceTab />}
             {tab === "compare" && <CompareTab />}
+            {tab === "war" && <WarTab />}
             {tab === "ai" && <AiTab />}
             {tab === "help" && <HelpTab />}
           </div>

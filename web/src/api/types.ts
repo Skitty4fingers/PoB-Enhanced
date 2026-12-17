@@ -933,3 +933,45 @@ export interface SocketPlan {
   warnings: string[];
   note: string;
 }
+
+/** One castle of the Conquerors of Wraeclast war (GET /castles). */
+export interface CastleInfo {
+  index: number;
+  block_x: number;
+  block_y: number;
+  faction: string | null;
+  account: string | null;
+  captured: string | null;
+  held_hours: number | null;
+  relative_strength: number | null;
+  commanders: number;
+  adjacent: number[];
+  enemy_neighbours: number[];
+  frontline: boolean;
+  flags: string[];
+  profiles: { ninja: string; official: string } | null;
+}
+
+export interface CastleArea {
+  name: string;
+  level: number;
+  description: string;
+  bosses: string[];
+  monsters: string[];
+}
+
+export interface CastleWar {
+  league: string;
+  updated: string | null;
+  summary: {
+    castles: number;
+    factions: Record<string, { castles: number; commanders: number; frontline: number }>;
+    flagged: { index: number; flags: string[] }[];
+    top_holders: { account: string; castles: number }[];
+    most_contested: number[];
+    latest_captures: number[];
+  };
+  castles: CastleInfo[];
+  areas: Record<string, CastleArea>;
+  note: string;
+}

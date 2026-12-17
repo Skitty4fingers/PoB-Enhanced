@@ -74,6 +74,27 @@ function M.bases(params)
 	return limitList(res, params.limit)
 end
 
+-- Conquerors of Wraeclast castle areas (WorldAreas "Conquerors_Castle_*"), keyed by faction where they have one.
+function M.castleAreas()
+	local res = util.array()
+	for id, area in pairs(data.worldAreas) do
+		local key = id:match("^Conquerors_Castle_(.+)$")
+		if key and not key:match("PvP$") then
+			res[#res + 1] = {
+				id = id,
+				key = key,
+				name = area.name,
+				description = area.description,
+				level = area.level,
+				monsters = util.array({ unpack(area.monsterVarieties or { }) }),
+				bosses = util.array({ unpack(area.bossVarieties or { }) }),
+			}
+		end
+	end
+	table.sort(res, function(a, b) return a.id < b.id end)
+	return res
+end
+
 function M.classes()
 	local tree = session.build().spec.tree
 	local res = util.array()

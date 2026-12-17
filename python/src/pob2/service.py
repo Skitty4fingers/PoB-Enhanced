@@ -12,12 +12,13 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from pob2 import codec, market, quests
+from pob2 import castles, codec, market, quests
 from pob2.art import ArtStore
 from pob2.engine import Engine, EngineError
 from pob2.store import BuildStore
 
 log = logging.getLogger(__name__)
+_CASTLE_AREAS: dict[str, dict[str, Any]] = {}
 
 # Worker methods that change the build. Used to bump `revision` so UIs can refresh.
 MUTATING = {
@@ -787,6 +788,39 @@ class PoBService:
     def set_passive_choice(self, node_id: int, choice: int | str) -> dict[str, Any]:
         """Pick the effect of an allocated choice passive (Bannerlord, Infernal Covenant...) by effect id or name."""
         return self.call("tree.set_choice", id=node_id, choice=choice)
+
+    # -- castle war -----------------------------------------------------------------------------------
+
+    def castle_areas(self) -> dict[str, dict[str, Any]]:
+        """PoB's castle areas (name, level, boss, monsters) by holding faction. Static game data, so kept once."""
+        if not _CASTLE_AREAS:
+            _CASTLE_AREAS.update(castles.areas_by_faction(self.call("data.castleAreas")))
+        return _CASTLE_AREAS
+
+    def castles(
+        self,
+        league: str | None = None,
+        faction: str | None = None,
+        account: str | None = None,
+        frontline_only: bool = False,
+        flagged_only: bool = False,
+        sort: castles.Sort = "contested",
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        """The castle war: summary, the matching castles, and what each faction's castle holds (boss, monsters)."""
+        state = castles.war(league or self.league())
+        found = castles.query(state, faction, account, frontline_only, flagged_only, sort, limit)
+        areas = self.castle_areas()
+        return {
+            "league": state["league"],
+            "updated": state["updated"],
+            "summary": state["summary"],
+            "castles": found,
+            "areas": {f: areas[f] for f in sorted({c["faction"] for c in found if c["faction"] in areas})},
+            "note": "relative_strength is GGG's own 0-1 rating. To study a holder's build, open their poe.ninja "
+            "profile (profiles.ninja) and import the character with the PoB bookmark, or ask the user for a "
+            "character share code or pobb.in link for compare_with_build.",
+        }
 
     # -- spirit / totem budget -------------------------------------------------------------------------
 

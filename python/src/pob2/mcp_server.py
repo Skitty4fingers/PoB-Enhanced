@@ -45,6 +45,7 @@ measure what is really listed on the trade site (rares too); refresh_build re-im
 Stat values are PoB's calculated numbers for the current configuration (see list_config);
 enemy conditions and buffs in the config strongly affect DPS.
 Game facts PoB doesn't know (points per level, gem tiers, Spirit, caps) are in the library tool.
+castles shows the live Conquerors of Wraeclast castle war: holders, factions, strength, and each castle's boss.
 Every change is undoable: checkpoint before experimenting, then undo / restore_history to go back. The user sees the
 same live build in the web UI (/w/<workspace>, matching ?w=<workspace> on this endpoint). save_build keeps a named
 copy in the workspace's library (list_saved_builds).
@@ -669,6 +670,25 @@ def library(
     runes and augments, and guard rails for judging a change. Read 07-advising-builds and 16-evaluating-changes
     before giving build advice."""
     return game_library.read(topic) if topic else game_library.index()
+
+
+@tool(READ)
+def castles(
+    faction: Annotated[str | None, Field(description="Ezomyte, Maraketh or Karui")] = None,
+    account: Annotated[str | None, Field(description="Holder account, 'Name#1234' or 'Name'")] = None,
+    frontline_only: Annotated[bool, Field(description="Only castles next to another faction's")] = False,
+    flagged_only: Annotated[bool, Field(description="Only castles with flags (blood moon, under attack)")] = False,
+    sort: Annotated[
+        Literal["contested", "weakest", "strongest", "commanders", "recent", "oldest", "index"],
+        Field(description="contested: most enemy neighbours first; recent: newest captures first"),
+    ] = "contested",
+    limit: Annotated[int, Field(ge=1, le=120)] = 20,
+    league: Annotated[str | None, Field(description="Default: the current challenge league")] = None,
+) -> dict[str, Any]:
+    """Live Conquerors of Wraeclast castle war (GGG's castles API, ~3 min fresh): per-faction totals, castles with
+    holder, faction, relative strength, commanders, neighbours and flags, and each faction castle's boss and monsters
+    from PoB's data (level 80) for setting up the enemy in list_config / set_config."""
+    return svc().castles(league, faction, account, frontline_only, flagged_only, sort, limit)
 
 
 @tool(READ)

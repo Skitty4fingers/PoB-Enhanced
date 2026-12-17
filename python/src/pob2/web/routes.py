@@ -653,6 +653,12 @@ def market_leagues() -> Any:
     return {"leagues": market.leagues(), "default": svc().league()}
 
 
+@router.get("/castles")
+def castle_war(league: str | None = None) -> Any:
+    """Every castle of the Conquerors war for the War tab, with the faction castle areas from PoB's data."""
+    return svc().castles(league, sort="index", limit=1000)
+
+
 @router.get("/budget")
 def budget() -> Any:
     return svc().budget()

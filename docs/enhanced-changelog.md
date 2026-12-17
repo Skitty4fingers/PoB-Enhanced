@@ -5,6 +5,13 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+- **War tab: the Conquerors of Wraeclast castle war, live.** GGG's new castles API, drawn as the atlas grid: every
+  castle coloured by faction, sized by commanders, its brightness from relative strength, front-line castles ringed and
+  flagged ones (blood moon, under attack) marked. A castle shows its holder, how long they have held it, its neighbours,
+  and the faction castle's boss and monsters from PoB's data. Links go to the holder's poe.ninja and pathofexile.com
+  profiles, and a share code pasted there opens in Compare. Refreshes every 3 minutes; HC league too. New MCP tool
+  `castles` (filter by faction, holder, front line or flags; sort by contested, weakest, strongest, recent...) and
+  `GET /api/castles`.
 - **Path of Building 0.26.0** (upstream `dev` at 732031fad): Enfeeble works again, Soul Eater gives 1% attack, cast and
   warcry speed per stack (the 1.0 value), the Fox Idol no longer counts itself, Flame Breath's attack speed, Shock and
   Awe, Scrap Collector and the Mud Burrower spectre are fixed. Corrupting Cry's Corrupted Blood stacks are gone from
