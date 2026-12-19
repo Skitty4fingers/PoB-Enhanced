@@ -254,6 +254,11 @@ end
 local function lookForText(id, value)
 	local text = tradeText[id] or id
 	local v = math.floor(value + 0.5)
+	-- "Adds # to # Fire Damage": trade weights count the average of the two, so say that.
+	local added = text:match("^Adds # to # (.+)$")
+	if added then
+		return ("Adds %d average %s"):format(v, added:gsub("%s*%(Local%)", ""))
+	end
 	text = text:gsub("%+?#", (text:find("%+#") and v >= 0) and ("+" .. v) or tostring(v), 1):gsub("%s*%(Local%)", "")
 	return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
@@ -281,6 +286,10 @@ function M.slot(params)
 		local blank = new("Item"):Item("Rarity: RARE\nStat Tester\n" .. it.baseName)
 		res.modsWorth = (function()
 			local r = measure(calcFunc({ repSlotName = name, repItem = blank }))
+			return { dpsPercent = -r.dpsPercent, ehpPercent = -r.ehpPercent, lifeDelta = -r.lifeDelta, esDelta = -r.esDelta, score = -r.score }
+		end)()
+		res.itemWorth = (function()
+			local r = measure(calcFunc({ repSlotName = name, repItem = nil }))
 			return { dpsPercent = -r.dpsPercent, ehpPercent = -r.ehpPercent, lifeDelta = -r.lifeDelta, esDelta = -r.esDelta, score = -r.score }
 		end)()
 		res.mods = modValues(name, it, calcFunc, measure, baseOutput)

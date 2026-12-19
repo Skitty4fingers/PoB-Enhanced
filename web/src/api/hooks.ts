@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api } from "./client";
-import type { Advice, Budget, BuildCheck, ClassInfo, ConfigOption, Overview, ReferenceCompare, ReferenceSummary, SkillGroup, SlotItem, TreeLayout } from "./types";
+import type { Advice, Budget, BuildCheck, ClassInfo, ConfigOption, NodePower, Overview, ReferenceCompare, ReferenceSummary, SinceImport, SkillGroup, SlotItem, TreeLayout } from "./types";
 
 /** Poll the server revision; when an agent (MCP) or another tab changes the build, refetch everything. */
 export function useLiveRevision() {
@@ -56,6 +56,14 @@ export const useReferenceCompare = (enabled: boolean, level: number | null = nul
 /** Next point / point to move / attribute advice for the live build (follows the reference guide if loaded). */
 export const useAdvice = (metric: Advice["metric"], enabled = true) =>
   useQuery({ queryKey: ["advice", metric], queryFn: () => api.get<Advice>(`/advisor?metric=${metric}`), enabled });
+
+/** Every passive's value alone (tree heatmap). */
+export const useNodePower = (enabled = true) =>
+  useQuery({ queryKey: ["power-nodes"], queryFn: () => api.get<{ nodes: NodePower[] }>("/power/nodes"), enabled, staleTime: 30_000 });
+
+/** The build's headline numbers when imported, and now (null: nothing to compare with). */
+export const useSinceImport = () =>
+  useQuery({ queryKey: ["since-import"], queryFn: () => api.get<SinceImport | null>("/since-import") });
 
 /** Build health check: problems worst first. */
 export const useBuildCheck = () => useQuery({ queryKey: ["build-check"], queryFn: () => api.get<BuildCheck>("/check") });

@@ -208,6 +208,53 @@ def test_saved_builds_and_restart(service, tmp_path):
     assert svc.saved_builds() == []
 
 
+def test_node_power_and_stat_value(witch):
+    witch.call("items.equip", text=WAND)
+    nodes = witch.node_power()["nodes"]
+    untaken = [n for n in nodes if not n.get("taken")]
+    assert untaken and all(n["points"] >= 1 for n in untaken)
+    assert max(n["dps"] for n in untaken) > 0
+    stats = {s["text"]: s for s in witch.stat_value()["stats"]}
+    assert stats["10% increased Spell Damage"]["dpsPercent"] > 0
+    assert stats["+50 to maximum Life"]["ehpPercent"] > 0
+    assert witch.node_power() is witch.node_power()  # memoised until the build changes
+
+
+def test_calcs_sections_and_breakdown(witch):
+    calcs = witch.calcs_sections()
+    assert calcs["skill"] and calcs["mode"] == "EFFECTIVE"
+    ids = {s["id"] for s in calcs["sections"]}
+    assert {"HitDamage", "Dps"} & ids
+    cells = [c for s in calcs["sections"] for u in s["subsections"] for r in u["rows"] for c in r["cells"]]
+    ref = next(c["ref"] for c in cells if c.get("breakdown"))
+    assert witch.calcs_breakdown(ref)["sections"] is not None
+    with pytest.raises(EngineError):
+        witch.calcs_breakdown("99.1.1.1")
+
+
+def test_craft_mods_and_item_worth(witch):
+    mods = witch.craft_mods("Attuned Wand")
+    assert mods["base"]["name"] == "Attuned Wand" and mods["families"]
+    fam = mods["families"][0]
+    assert fam["type"] in ("Prefix", "Suffix") and [t["tier"] for t in fam["tiers"]][:1] == [1]
+    assert witch.craft_mods("Ultimate Life Flask")["families"]  # flasks have their own pool
+    witch.call("items.equip", text=WAND)
+    assert witch.gear_slot("Weapon 1")["itemWorth"]["dpsPercent"] > 0
+
+
+def test_since_import_baseline(witch):
+    assert witch.since_import() is None  # a new build has nothing to compare with
+    code = witch.export()["code"]
+    witch.load(code)
+    before = witch.since_import()
+    assert before["baseline"]["dps"] == before["now"]["dps"] > 0
+    witch.call("items.equip", text=WAND)
+    assert witch.since_import()["now"]["dps"] > before["baseline"]["dps"]
+    witch.undo()
+    witch.undo()
+    assert witch.since_import() is None  # undoing the import brings back the old (lack of) baseline
+
+
 def test_new_build(witch):
     info = witch.info()
     assert info["className"] == "Witch"
@@ -839,6 +886,13 @@ def test_import_page_sets_quest_rewards(service):
     assert again["updated"] and not again["questChoices"] and not again["notes"]
     assert now[draught] == pick and now[mana] is True
     assert service.call("config.custom_mods")["text"].count("+7 to maximum Life") == 1
+
+    # An older import put the Act 5 rewards in Custom modifiers; with the quest option on too they count twice.
+    service.call("config.custom_mods", text="+7 to maximum Life\n+40 to Spirit")
+    assert any("+40 to Spirit is counted twice" in f["message"] for f in service.call("health.check")["findings"])
+    service.import_page(link, code, [], [], rewards)
+    assert service.call("config.custom_mods")["text"] == "+7 to maximum Life"
+    assert not any("counted twice" in f["message"] for f in service.call("health.check")["findings"])
 
 
 def test_custom_mods_can_be_changed_after_a_reload(service):

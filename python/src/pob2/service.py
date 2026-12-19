@@ -106,6 +106,7 @@ class Snapshot:
     source: str | None
     source_league: str | None
     source_loaded_at: float | None
+    baseline: dict[str, Any] | None = None
     at: float = field(default_factory=time.time)
     id: int = 0
 
@@ -145,6 +146,8 @@ class PoBService:
         self.source: str | None = None
         self.source_league: str | None = None
         self.source_loaded_at: float | None = None
+        # Headline numbers of the build as it was imported, to show what the changes since have done.
+        self.baseline: dict[str, Any] | None = None
         self._memo: dict[tuple[Any, ...], Any] = {}
 
     def call(self, method: str, **params: Any) -> Any:
@@ -226,7 +229,16 @@ class PoBService:
         except EngineError:
             return None  # nothing exportable (broken build)
         self._snapshot_ids += 1
-        return Snapshot(label, xml, name, self.source, self.source_league, self.source_loaded_at, id=self._snapshot_ids)
+        return Snapshot(
+            label,
+            xml,
+            name,
+            self.source,
+            self.source_league,
+            self.source_loaded_at,
+            self.baseline,
+            id=self._snapshot_ids,
+        )
 
     def _record(self, label: str) -> None:
         self._wake()
@@ -247,6 +259,7 @@ class PoBService:
         finally:
             self._restoring = False
         self.source, self.source_league, self.source_loaded_at = snap.source, snap.source_league, snap.source_loaded_at
+        self.baseline = snap.baseline
         return info
 
     def history(self) -> dict[str, Any]:
@@ -320,6 +333,7 @@ class PoBService:
         self.source = state.get("source")
         self.source_league = state.get("league")
         self.source_loaded_at = state.get("loadedAt")
+        self.baseline = state.get("baseline")
         return True
 
     def _schedule_save(self) -> None:
@@ -355,6 +369,7 @@ class PoBService:
             "source": self.source,
             "league": self.source_league,
             "loadedAt": self.source_loaded_at,
+            "baseline": self.baseline,
         }
         try:
             self.store.save_current(state)
@@ -396,6 +411,7 @@ class PoBService:
             info = self.call("build.load_xml", xml=xml, name=meta.get("name"))
         self.source, self.source_league = meta.get("source"), meta.get("league")
         self.source_loaded_at = meta.get("savedAt")
+        self._set_baseline("Opened")
         return info
 
     def delete_saved_build(self, build_id: str) -> None:
@@ -415,6 +431,7 @@ class PoBService:
     ) -> dict[str, Any]:
         with self.operation("New build"):
             info = self.call("build.new", name=name)
+            self.baseline = None
             if class_name or ascendancy:
                 info = self.call("build.set_class", className=class_name, ascendClassName=ascendancy)
             if level:
@@ -455,6 +472,7 @@ class PoBService:
                 self.art.learn(market.character_art(self.source))
             except Exception:  # noqa: BLE001 - art is optional
                 log.warning("Could not read item art for %s", self.source)
+        self._set_baseline("Imported")
         return info
 
     def item_art(self, league: str | None = None) -> dict[str, dict[str, str]]:
@@ -531,7 +549,31 @@ class PoBService:
                 self.call("config.custom_mods", text=custom)
             quest_notes, choices = self._set_quest_rewards(rewards or [], config)
             self._record_points()
+        self._set_baseline("Updated from poe.ninja" if update else "Imported")
         return {"info": self.info(), "notes": notes + quest_notes, "updated": update, "questChoices": choices}
+
+    def _set_baseline(self, label: str) -> None:
+        try:
+            b = self.budget()
+        except EngineError:
+            self.baseline = None
+            return
+        self.baseline = {
+            "label": label,
+            "at": time.time(),
+            "dps": b.get("effectiveDps", 0),
+            "ehp": b.get("ehp", 0),
+            "life": b.get("life", 0),
+            "es": b.get("es", 0),
+        }
+
+    def since_import(self) -> dict[str, Any] | None:
+        """The build's headline numbers when it was imported, and now."""
+        if not self.baseline:
+            return None
+        b = self.budget()
+        now = {"dps": b.get("effectiveDps", 0), "ehp": b.get("ehp", 0), "life": b.get("life", 0), "es": b.get("es", 0)}
+        return {"baseline": self.baseline, "now": now}
 
     def _record_points(self) -> None:
         """A character from the game has spent the points it has: keep that as what it owns (see points.lua)."""
@@ -574,6 +616,7 @@ class PoBService:
                     ask.append({"var": var, "title": reward.get("title") or option["label"], "options": picks})
         if values:
             self.call("config.set", values=values)
+        self._drop_custom_quest_lines(rewards, options)
         if unknown:
             custom = self.call("config.custom_mods")["text"]
             if new := [line for line in unknown if line not in custom.splitlines()]:
@@ -583,6 +626,23 @@ class PoBService:
                     f"Custom modifiers: {'; '.join(new)}"
                 )
         return notes, ask
+
+    def _drop_custom_quest_lines(self, rewards: list[dict[str, Any]], options: dict[str, Any]) -> None:
+        """Remove rewards an older import put in Custom modifiers that now have a quest option, so they don't count
+        twice (the Act 5 rewards did, before PoB listed them)."""
+        handled = {
+            line
+            for reward in rewards
+            if options.get(quests.quest_option(reward["id"], reward.get("text") or "") or "")
+            for line in quests._lines(reward.get("text") or "")
+        }
+        handled = {line.replace("maximum ", "") for line in handled}
+        if not handled:
+            return
+        custom = self.call("config.custom_mods")["text"]
+        kept = [line for line in custom.splitlines() if not set(quests._lines(line.replace("maximum ", ""))) & handled]
+        if len(kept) != len(custom.splitlines()):
+            self.call("config.custom_mods", text="\n".join(kept))
 
     def _add_weapons(self, weapons: list[dict[str, Any]]) -> list[str]:
         notes = []
@@ -851,6 +911,30 @@ class PoBService:
             self._memo[full] = result
         return result
 
+    # -- analysis: passive power, stat value, PoB's Calcs tab, item crafting --------------------------------------
+
+    def node_power(self) -> dict[str, Any]:
+        """Every passive's value alone (heatmap): untaken ones within reach, and what refunding each taken one costs."""
+        return self._memoised(("power.nodes",), lambda: self.call("power.nodes"))
+
+    def stat_value(self) -> dict[str, Any]:
+        """What a typical roll of each common stat adds, in DPS and EHP %."""
+        return self._memoised(("power.stats",), lambda: self.call("power.stats"))
+
+    def calcs_sections(self, mode: str | None = None, minion: bool = False) -> dict[str, Any]:
+        return self._memoised(
+            ("calcs.sections", mode, minion), lambda: self.call("calcs.sections", mode=mode, minion=minion or None)
+        )
+
+    def calcs_breakdown(self, ref: str, mode: str | None = None, minion: bool = False) -> dict[str, Any]:
+        return self._memoised(
+            ("calcs.breakdown", ref, mode, minion),
+            lambda: self.call("calcs.breakdown", ref=ref, mode=mode, minion=minion or None),
+        )
+
+    def craft_mods(self, base: str, item_level: int = 82) -> dict[str, Any]:
+        return self.call("craft.mods", base=base, itemLevel=item_level)
+
     def league(self, league: str | None = None) -> str | None:
         if league:
             return league
@@ -865,13 +949,17 @@ class PoBService:
     def gear_slots(self) -> list[dict[str, Any]]:
         return self._memoised(("gear.slots",), lambda: self.call("gear.slots"))
 
-    def gear_slot(self, slot: str, metric: str = "balanced", league: str | None = None) -> dict[str, Any]:
-        """What the item in a slot and each of its mods is worth, what to look for, and a weighted trade search."""
+    def gear_slot(
+        self, slot: str, metric: str = "balanced", league: str | None = None, max_price: float | None = None
+    ) -> dict[str, Any]:
+        """What the item in a slot and each of its mods is worth, what to look for, and a weighted trade search
+        (optionally capped at `max_price` divine). The trade site only takes weighted searches from a signed-in
+        browser, so the link is for the user to open."""
         cached = self._memoised(("gear.slot", slot, metric), lambda: self.call("gear.slot", slot=slot, metric=metric))
         result = dict(cached)
         league = self.league(league)
         if league and result.get("tradeQuery"):
-            result["tradeUrl"] = self._trade_url(league, result["tradeQuery"])
+            result["tradeUrl"] = self._trade_url(league, market.with_max_price(result["tradeQuery"], max_price))
             result["league"] = league
         return result
 

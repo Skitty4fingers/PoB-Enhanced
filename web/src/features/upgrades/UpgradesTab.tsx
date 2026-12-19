@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, Gem, Hammer, HeartPulse, Link2, ListOrdered, Lock, ShoppingCart, Shirt, Sparkles } from "lucide-react";
+import { AlertTriangle, BarChart3, ChevronDown, ChevronRight, CircleDot, ClipboardCheck, ExternalLink, Gem, Hammer, HeartPulse, Link2, ListOrdered, Lock, ShoppingCart, Shirt, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, qs } from "../../api/client";
 import { useBuildMutation } from "../../api/hooks";
@@ -8,14 +8,16 @@ import { ErrorText } from "../../components/ErrorText";
 import { ItemArt } from "../../components/ItemArt";
 import { ItemVerdict } from "../../components/ItemVerdict";
 import { Modal } from "../../components/Modal";
+import { CraftButton } from "./CraftDialog";
 import { DesignerButton } from "./DesignerDialog";
 import { BestInShop, TradeSearchButton } from "./ShopSearch";
 import { HealthSection } from "./HealthSection";
 import { ReforgeSection } from "./ReforgeSection";
+import { StatValueSection } from "./StatValueSection";
 
 type Metric = "balanced" | "dps" | "ehp";
-type Section = "health" | "check" | "gear" | "jewels" | "sockets" | "reforge" | "gems" | "shop";
-const SECTIONS: Section[] = ["health", "check", "gear", "jewels", "sockets", "reforge", "gems", "shop"];
+type Section = "health" | "check" | "stats" | "gear" | "jewels" | "sockets" | "reforge" | "gems" | "shop";
+const SECTIONS: Section[] = ["health", "check", "stats", "gear", "jewels", "sockets", "reforge", "gems", "shop"];
 
 /** The section named in the URL (#upgrades/sockets), if any. */
 function sectionFromHash(): Section | null {
@@ -42,15 +44,21 @@ function GainText({ g, compact }: { g?: Pick<Gain, "dpsPercent" | "ehpPercent"> 
 
 // -- gear & jewels ------------------------------------------------------------------------------------------
 
-function SlotCard({ data, uniques, open, onToggle, metric, league }: { data: GearSlot; uniques?: UniqueSuggestion[]; open: boolean; onToggle: () => void; metric: Metric; league?: string }) {
+function SlotCard({ data, uniques, open, onToggle, metric, league, maxPrice }: { data: GearSlot; uniques?: UniqueSuggestion[]; open: boolean; onToggle: () => void; metric: Metric; league?: string; maxPrice?: number }) {
   return (
     <div className="panel">
       <button className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left" onClick={onToggle}>
         {open ? <ChevronDown size={14} className="text-ink-400" /> : <ChevronRight size={14} className="text-ink-400" />}
         <span className="w-28 shrink-0 text-sm text-ink-400">{data.itemSocket ? data.slot.replace(" Jewel Socket", " socket") : data.slot.replace(/^Jewel \d+$/, "Jewel socket")}</span>
         {data.item && <ItemArt item={data.item} size={28} className="shrink-0" />}
-        <span className={`min-w-0 flex-1 truncate text-sm ${rarityColor(data.item?.rarity)}`}>{data.item?.name ?? <span className="text-ink-400">Empty{data.testBase ? ` (evaluated as ${data.testBase})` : ""}</span>}</span>
-        {data.modsWorth && <span className="text-xs text-ink-400">mods worth <GainText g={data.modsWorth} compact /></span>}
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm ${rarityColor(data.item?.rarity)}`}>{data.item?.name ?? <span className="text-ink-400">Empty{data.testBase ? ` (evaluated as ${data.testBase})` : ""}</span>}</span>
+          {data.itemWorth && (Math.abs(data.itemWorth.dpsPercent) >= 0.05 || Math.abs(data.itemWorth.ehpPercent) >= 0.05) && (
+            <span className="block text-xs text-ink-400" title="What the build loses if this slot is emptied">
+              worth <GainText g={data.itemWorth} compact />
+            </span>
+          )}
+        </span>
         {data.deadMods ? <span className="rounded bg-bad/15 px-1.5 py-0.5 text-xs text-bad">{data.deadMods} dead mod{data.deadMods > 1 ? "s" : ""}</span> : null}
         {data.headroom !== undefined && (
           <span className={`w-28 text-right text-sm font-semibold ${data.headroom >= 5 ? "text-good" : data.headroom >= 1 ? "text-gold-soft" : "text-ink-400"}`} title="How much a good replacement could add over the current item (four best mods at average rolls)">
@@ -62,6 +70,11 @@ function SlotCard({ data, uniques, open, onToggle, metric, league }: { data: Gea
         <div className="grid gap-4 border-t border-ink-700 px-4 py-3 lg:grid-cols-2">
           <div>
             <div className="label mb-1.5">Current mods (what each is worth)</div>
+            {data.modsWorth && data.itemWorth && (
+              <p className="mb-1.5 text-xs text-ink-400">
+                Its mods together: <GainText g={data.modsWorth} compact />; the bare base gives the rest.
+              </p>
+            )}
             {data.mods?.length ? (
               <ul className="space-y-1 text-sm">
                 {data.mods.map((m, i) => (
@@ -77,13 +90,7 @@ function SlotCard({ data, uniques, open, onToggle, metric, league }: { data: Gea
             ) : <p className="text-sm text-ink-400">{data.item ? "No mods to evaluate." : "Nothing equipped: anything below helps."}</p>}
           </div>
           <div>
-            <div className="mb-1.5 flex items-center gap-2">
-              <span className="label">Look for on a replacement</span>
-              <span className="ml-auto flex gap-1">
-                {data.item && !/^Jewel/.test(data.slot) && !/^(Flask|Charm)/.test(data.slot) && <DesignerButton slot={data.slot} metric={metric} league={league} />}
-                {!data.unsupported && <TradeSearchButton target={{ title: data.slot, slot: data.slot, tradeUrl: data.tradeUrl }} metric={metric} league={league} />}
-              </span>
-            </div>
+            <div className="label mb-1.5">Look for on a replacement</div>
             {data.itemSocket && <p className="mb-1.5 text-xs text-rare">Made by an item: only rare or magic jewels fit here, never uniques.</p>}
             {data.unsupported ? <p className="text-sm text-ink-400">PoB can't weight trade searches for this slot.</p> : (
               <ol className="space-y-0.5 text-sm">
@@ -102,19 +109,32 @@ function SlotCard({ data, uniques, open, onToggle, metric, league }: { data: Gea
               </div>
             ) : null}
           </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 pt-3 lg:col-span-2">
+            {!data.unsupported && <TradeSearchButton target={{ title: data.slot, slot: data.slot, tradeUrl: data.tradeUrl }} metric={metric} league={league} maxPrice={maxPrice} />}
+            {data.tradeUrl && (
+              <a className="btn" href={data.tradeUrl} target="_blank" rel="noreferrer"
+                title="Opens the trade site with every stat weighted by its value to this build. The site only runs weighted searches when you are signed in there.">
+                Weighted search <ExternalLink size={11} />
+              </a>
+            )}
+            <span className="mx-1 h-5 w-px bg-ink-700" aria-hidden />
+            {data.item && !/^Jewel/.test(data.slot) && !/^(Flask|Charm)/.test(data.slot) && <DesignerButton slot={data.slot} metric={metric} league={league} />}
+            <CraftButton slot={data.slot} baseName={data.item?.baseName ?? data.testBase} />
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function GearSection({ jewels, metric, league, uniques }: { jewels: boolean; metric: Metric; league?: string; uniques?: UniquesAdvice }) {
+function GearSection({ jewels, metric, league, uniques, maxPrice }: { jewels: boolean; metric: Metric; league?: string; uniques?: UniquesAdvice; maxPrice?: number }) {
   const slots = useQuery({ queryKey: ["gear-slots"], queryFn: () => api.get<GearSlotRef[]>("/gear/slots") });
   const mine = (slots.data ?? []).filter((s) => !!s.jewel === jewels);
   const results = useQueries({
     queries: mine.map((s) => ({
-      queryKey: ["gear-slot", s.slot, metric, league],
-      queryFn: () => api.get<GearSlot>(`/gear/slot${qs({ slot: s.slot, metric, league })}`),
+      queryKey: ["gear-slot", s.slot, metric, league, maxPrice],
+      queryFn: () => api.get<GearSlot>(`/gear/slot${qs({ slot: s.slot, metric, league, maxPrice })}`),
+      placeholderData: (prev: GearSlot | undefined) => prev,
     })),
   });
   const [open, setOpen] = useState<string | null>(null);
@@ -148,7 +168,7 @@ function GearSection({ jewels, metric, league, uniques }: { jewels: boolean; met
             <span className="text-good">+{best.headroom.toFixed(1)}%</span>
             {best.lookFor?.length ? <span className="text-ink-400">. Look for {best.lookFor.slice(0, 3).map((l) => l.text).join(", ")}.</span> : null}
           </div>
-          <TradeSearchButton primary target={{ title: best.slot, slot: best.slot, tradeUrl: best.tradeUrl }} metric={metric} league={league} />
+          <TradeSearchButton primary target={{ title: best.slot, slot: best.slot, tradeUrl: best.tradeUrl }} metric={metric} league={league} maxPrice={maxPrice} />
         </div>
       )}
       {jewels && emptySockets > 0 && (
@@ -159,7 +179,7 @@ function GearSection({ jewels, metric, league, uniques }: { jewels: boolean; met
       {jewels && sockets.data && <JewelPlan data={sockets.data} metric={metric} league={league} />}
       {jewels && sockets.data && <JewelHighlights data={sockets.data} metric={metric} league={league} />}
       {ranked.map((d) => (
-        <SlotCard key={d.slot} data={d} uniques={uniqueFor(d.slot)} open={open === d.slot} onToggle={() => setOpen(open === d.slot ? null : d.slot)} metric={metric} league={league} />
+        <SlotCard key={d.slot} data={d} uniques={uniqueFor(d.slot)} open={open === d.slot} onToggle={() => setOpen(open === d.slot ? null : d.slot)} metric={metric} league={league} maxPrice={maxPrice} />
       ))}
       {!slots.isLoading && mine.length === 0 && <p className="text-sm text-ink-400">No {jewels ? "allocated jewel sockets" : "gear slots"}.</p>}
     </div>
@@ -632,6 +652,7 @@ export function UpgradesTab() {
   const sections: { id: Section; label: string; icon: ReactNode }[] = [
     { id: "health", label: "Build check", icon: <HeartPulse size={14} /> },
     { id: "check", label: "Check item", icon: <ClipboardCheck size={14} /> },
+    { id: "stats", label: "Stat value", icon: <BarChart3 size={14} /> },
     { id: "gear", label: "Gear", icon: <Shirt size={14} /> },
     { id: "jewels", label: "Jewels", icon: <Sparkles size={14} /> },
     { id: "sockets", label: "Sockets", icon: <CircleDot size={14} /> },
@@ -642,10 +663,10 @@ export function UpgradesTab() {
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded border border-ink-700 p-0.5">
+        <div className="flex flex-wrap gap-1 rounded border border-ink-700 p-0.5">
           {sections.map((s) => (
             <button key={s.id} onClick={() => setSection(s.id)}
-              className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${section === s.id ? "bg-ink-800 text-gold-soft" : "text-ink-400 hover:text-ink-200"}`}>
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-sm ${section === s.id ? "bg-ink-800 text-gold-soft" : "text-ink-400 hover:text-ink-200"}`}>
               {s.icon} {s.label}
             </button>
           ))}
@@ -657,8 +678,15 @@ export function UpgradesTab() {
             <option value="dps">Damage</option>
             <option value="ehp">Defence</option>
           </select>
-          {section !== "gems" && section !== "check" && section !== "sockets" && (
+          {section !== "gems" && section !== "check" && section !== "sockets" && section !== "stats" && (
             <>
+              {(section === "gear" || section === "jewels") && (
+                <label className="inline-flex items-center gap-1.5" title="Caps trade searches and the weighted trade link">
+                  Budget
+                  <input className="input w-16" inputMode="decimal" placeholder="any" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d.]/g, ""))} />
+                  div
+                </label>
+              )}
               League
               <select className="input w-auto" value={activeLeague ?? ""} onChange={(e) => setLeague(e.target.value || undefined)}>
                 {leagues.data?.leagues.map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
@@ -669,8 +697,9 @@ export function UpgradesTab() {
       </div>
       {section === "health" && <HealthSection />}
       {section === "check" && <CheckSection />}
-      {section === "gear" && <GearSection jewels={false} metric={metric} league={activeLeague} uniques={uniques.data} />}
-      {section === "jewels" && <GearSection jewels metric={metric} league={activeLeague} uniques={uniques.data} />}
+      {section === "stats" && <StatValueSection metric={metric} />}
+      {section === "gear" && <GearSection jewels={false} metric={metric} league={activeLeague} uniques={uniques.data} maxPrice={maxPrice} />}
+      {section === "jewels" && <GearSection jewels metric={metric} league={activeLeague} uniques={uniques.data} maxPrice={maxPrice} />}
       {section === "sockets" && <SocketsSection metric={metric} />}
       {section === "reforge" && <ReforgeSection metric={metric} league={activeLeague} />}
       {section === "gems" && <GemsSection metric={metric} />}

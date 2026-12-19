@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Bot, Castle, CircleHelp, Gem, Network, Settings2, Shield, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Bot, Calculator, Castle, CircleHelp, Gem, Network, Settings2, Shield, TrendingUp } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLiveRevision, useOverview } from "./api/hooks";
 import { ErrorText } from "./components/ErrorText";
@@ -9,6 +9,7 @@ import { StatPanel } from "./components/StatPanel";
 import { TreeVersionBanner } from "./components/TreeVersionBanner";
 import { AscendancyBackdrop } from "./components/ThemeControls";
 import { AiTab } from "./features/ai/AiTab";
+import { CalcsTab } from "./features/calcs/CalcsTab";
 import { CompareTab } from "./features/compare/CompareTab";
 import { ConfigTab } from "./features/config/ConfigTab";
 import { ItemsTab } from "./features/items/ItemsTab";
@@ -19,17 +20,19 @@ import { UpgradesTab } from "./features/upgrades/UpgradesTab";
 import { HelpTab, WelcomeBanner } from "./features/help/HelpTab";
 import { WarTab } from "./features/war/WarTab";
 
-const TABS: { id: string; label: string; icon: ReactNode }[] = [
+// Planning tabs first; tools that aren't about the build itself sit apart on the right.
+const TABS: { id: string; label: string; icon: ReactNode; aside?: boolean }[] = [
   { id: "tree", label: "Tree", icon: <Network size={15} /> },
   { id: "skills", label: "Skills", icon: <Gem size={15} /> },
   { id: "items", label: "Items", icon: <Shield size={15} /> },
   { id: "config", label: "Config", icon: <Settings2 size={15} /> },
+  { id: "calcs", label: "Calcs", icon: <Calculator size={15} /> },
   { id: "upgrades", label: "Upgrades", icon: <TrendingUp size={15} /> },
   { id: "reference", label: "Guide", icon: <BookOpen size={15} /> },
   { id: "compare", label: "Compare", icon: <ArrowLeftRight size={15} /> },
-  { id: "war", label: "War", icon: <Castle size={15} /> },
-  { id: "ai", label: "AI / MCP", icon: <Bot size={15} /> },
-  { id: "help", label: "Help", icon: <CircleHelp size={15} /> },
+  { id: "war", label: "War", icon: <Castle size={15} />, aside: true },
+  { id: "ai", label: "AI / MCP", icon: <Bot size={15} />, aside: true },
+  { id: "help", label: "Help", icon: <CircleHelp size={15} />, aside: true },
 ];
 
 function initialTab() {
@@ -66,15 +69,18 @@ export default function App() {
         </aside>
         <main className="order-1 flex min-h-0 min-w-0 flex-1 flex-col md:order-2">
           <nav className="flex gap-1 overflow-x-auto border-b border-ink-700 px-3">
-            {TABS.map((t) => (
+            {TABS.map((t, i) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm transition ${
+                title={t.aside ? t.label : undefined}
+                className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm transition ${
+                  t.aside && !TABS[i - 1]?.aside ? "ml-auto" : ""
+                } ${t.aside ? "px-2.5 text-xs" : ""} ${
                   tab === t.id ? "border-gold text-gold-soft" : "border-transparent text-ink-400 hover:text-ink-200"
                 }`}
               >
-                {t.icon} {t.label}
+                {t.icon} <span className={t.aside ? "hidden xl:inline" : ""}>{t.label}</span>
               </button>
             ))}
           </nav>
@@ -83,6 +89,7 @@ export default function App() {
             {tab === "skills" && <SkillsTab />}
             {tab === "items" && <ItemsTab />}
             {tab === "config" && <ConfigTab />}
+            {tab === "calcs" && <CalcsTab />}
             {tab === "upgrades" && <UpgradesTab />}
             {tab === "reference" && <ReferenceTab />}
             {tab === "compare" && <CompareTab />}

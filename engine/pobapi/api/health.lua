@@ -190,6 +190,29 @@ function M.check()
 			"Socket a jewel (Upgrades → Jewels) or refund the socket's point", "upgrades/jewels")
 	end
 
+	-- A quest reward typed into Custom modifiers while its quest option is also on counts twice (older imports put
+	-- rewards there before PoB listed them).
+	local function norm(line)
+		return (line:lower():gsub("maximum ", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+	end
+	local custom = { }
+	for line in (require("pobapi.api.config").custom_mods({ }).text or ""):gmatch("[^\r\n]+") do
+		custom[norm(line)] = line
+	end
+	for _, quest in ipairs(data.questRewards) do
+		local key = "quest" .. quest.Description .. quest.Area .. quest.Info
+		if quest.Stat and quest.useConfig ~= false and b.configTab.input[key] ~= false then
+			for line in quest.Stat:gmatch("[^\r\n]+") do
+				local typed = custom[norm(line)]
+				if typed then
+					add("high", "config", ("%s is counted twice: in Custom modifiers and as the %s: %s quest reward"):format(
+						(typed:gsub("^%s+", "")), quest.Description, quest.Area),
+						"Delete that line from Config → Custom modifiers", "config")
+				end
+			end
+		end
+	end
+
 	table.sort(findings, function(x, y)
 		if ORDER[x.severity] ~= ORDER[y.severity] then
 			return ORDER[x.severity] < ORDER[y.severity]

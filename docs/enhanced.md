@@ -232,7 +232,7 @@ POST /api/tree/convert                    move a build on an older tree to the n
 GET  /api/reforge?slot=&metric=&league=   modifiers worth replacing with a Forgemark, odds, material prices
 POST /api/reforge/item {text, slot?, metric}   the same for a pasted item
 POST /api/reforge/apply {slot, changes}   put a reforge outcome on the worn item
-GET  /api/gear/slots | /api/gear/slot?slot=&metric=&league=   item/mod worth, what to look for, trade URL
+GET  /api/gear/slots | /api/gear/slot?slot=&metric=&league=&maxPrice=   item/mod worth, what to look for, trade URL
 GET  /api/gear/uniques?metric=&league=&maxPrice=          uniques ranked per slot, poe.ninja prices
 GET  /api/gear/best-in-shop?metric=&league=&maxPrice=&slots=&buyNow=   real trade listings that are upgrades
 POST /api/gear/shop {slot|query|unique, metric, league, maxPrice, buyNow, limit}   live listings for one search
@@ -253,6 +253,11 @@ GET  /api/gear/jewels?metric=&slot=&league=  best unique jewels (and variant) pe
 GET  /api/art                               item icon URLs by unique name and base type
 GET  /api/castles?league=                  Conquerors castle war: every castle, summary, faction castle areas, art
 GET  /api/castles/art/{name}               castle art from <data>/castle-art (404 when not installed)
+GET  /api/power/nodes                       every passive's value alone (heatmap): untaken within 14 points, taken
+GET  /api/power/stats                       what a typical roll of common stats adds (stat value)
+GET  /api/calcs?mode=&minion=               PoB's Calcs tab sections; /api/calcs/breakdown?ref= for one value
+GET  /api/craft/mods?base=&itemLevel=       prefix/suffix families (all tiers) that can roll on a base
+GET  /api/since-import                      headline numbers when the build was imported or opened, and now
 GET  /api/revision              increments whenever the build changes
 ```
 
@@ -334,6 +339,17 @@ The Tree tab's **Advisor** panel (and `get_advice`) answers three questions, mea
   measured, and gear/gem attribute requirements are respected (shortfalls are fixed first, surpluses spent on gain).
   Hover a node for the reason; apply one or all.
 
+**Heatmap** (Tree tab toolbar): every passive measured on its own, for the advisor's metric. Untaken passives within
+14 points glow by their value; the side list ranks them (by value per point of the whole path, or on their own), or
+switches to the taken ones, weakest first, with notables that add nothing marked in red. Values come from
+`power.nodes`, cached until the build changes.
+
+## Calcs tab
+
+PoB's own Calcs tab: every section (hit damage, speed, crit, ailments, defences...) as PoB lays it out, for the main
+skill, in Effective / In combat / Buffed / Unbuffed mode, with minion values when the skill has a minion. Click a
+value for PoB's breakdown (formulas, damage types, and each modifier with its source). A search box filters rows.
+
 ## Spirit, totems and "check before you buy"
 
 PoB reports a totem skill's DPS **per totem**, reserves Ancestral Bond's "75 Spirit per totem" only once, and does not
@@ -361,14 +377,21 @@ Everything is measured in your build by PoB (Balanced = DPS% + EHP%, or Damage /
 
 - **Gear / Jewels**: per slot, what the item and each mod is worth (dead mods flagged; mods holding up an attribute
   requirement are marked as needed), what to look for on a replacement (PoB's trade stat weighting at average rolls),
-  the headroom a good replacement would add, and a trade search (live listings measured in your build; the weighted
-  pathofexile.com search is the fallback link). Empty slots are evaluated
+  the headroom a good replacement would add, what the build loses without the item, and a trade search (live listings
+  measured in your build). **Weighted search** opens pathofexile.com with every stat weighted by its value to the
+  build, capped at the Budget; the site only runs weighted searches for a signed-in browser. Empty slots are evaluated
   with an endgame base (a focus behind a one-handed caster weapon, a quiver behind a bow, otherwise a shield).
+- **Stat value**: what one typical roll of each common stat (damage types, speed, crit, added damage, levels, life,
+  defences, resistances...) adds right now, and roughly how much of it +10% DPS or EHP would take.
+- **Craft** (on each gear card): pick a base and up to 3 prefixes and 3 suffixes from its real mod pool, choose tiers
+  and rolls, and see the item checked in your build as you go; equip it or copy its text.
 - **Gems**: what each support is worth (secondary damage skills on their own DPS, utility skills on the build), the
   best replacement for the weakest support per skill (regular, plus the best lineage support), gem level/quality
   upgrades, and problems (disabled, duplicate, harmful supports). One click applies a suggestion.
 - **Shop**: every unique in PoB's database that fits a slot, measured in your build, with poe.ninja prices for the
   chosen league, a budget filter, best gain per divine, and trade links.
+
+The sidebar card shows how far DPS and EHP have moved since the build was imported or opened (hover for Life and ES).
 
 Import any build link and the header's **Update** button re-imports it later, keeping your Config tab settings.
 

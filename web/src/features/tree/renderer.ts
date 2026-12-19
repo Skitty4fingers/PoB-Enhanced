@@ -15,6 +15,16 @@ export interface DrawState {
   /** Reference guide nodes not yet allocated. */
   planned?: Set<number>;
   advice?: AdviceMarks;
+  /** Heatmap: node id -> value from 0 (nothing) to 1 (the best on the tree). */
+  heat?: Map<number, number>;
+  /** Taken passives that add nothing measurable. */
+  dead?: Set<number>;
+}
+
+/** Heatmap colour for a value in 0..1: dim amber through orange to hot red-pink. */
+export function heatColor(t: number, alpha = 1): string {
+  const hue = 48 - 48 * Math.min(1, t) - 12 * Math.max(0, t - 0.75) * 4;
+  return `hsla(${hue}, 95%, ${52 + 8 * t}%, ${alpha})`;
 }
 
 /** Advisor markers: the next point and its path, the point to move, attribute nodes to switch. */
@@ -248,6 +258,23 @@ export function draw(ctx: CanvasRenderingContext2D, layout: TreeLayout, byId: Ma
     ctx.globalAlpha = 1;
   }
 
+  if (s.heat?.size) {
+    // Value halos behind the nodes, strongest on top.
+    const hot = [...s.heat].filter(([, t]) => t > 0.03).sort((a, b) => a[1] - b[1]);
+    for (const [id, t] of hot) {
+      const n = byId.get(id);
+      if (!n || !visible(n)) continue;
+      const r = (n.fr ?? nodeRadius(n)) * (n.type === "Normal" ? 1.2 + t : 1.5 + t);
+      const g = ctx.createRadialGradient(n.x, n.y, r * 0.2, n.x, n.y, r);
+      g.addColorStop(0, heatColor(t, 0.35 + 0.6 * t));
+      g.addColorStop(1, heatColor(t, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   for (const n of layout.nodes) {
     if (n.type === "ClassStart" || !visible(n)) continue;
     const alloc = s.allocated.has(n.id);
@@ -318,6 +345,18 @@ export function draw(ctx: CanvasRenderingContext2D, layout: TreeLayout, byId: Ma
     ctx.stroke();
     ctx.restore();
   };
+  if (s.heat?.size) {
+    const w = Math.max(5, 2 / v.scale);
+    for (const [id, t] of s.heat) {
+      const n = byId.get(id);
+      // Small passives only glow; notables, keystones and the very best small ones also get a ring.
+      if (n && visible(n) && (n.type !== "Normal" || t > 0.6)) ring(n, heatColor(t, 0.5 + 0.5 * t), w * (0.5 + t), w * 0.6);
+    }
+    for (const id of s.dead ?? []) {
+      const n = byId.get(id);
+      if (n && visible(n)) ring(n, COLORS.refund, w, w * 0.6, [w * 1.2, w]);
+    }
+  }
   const adv = s.advice;
   if (adv) {
     const w = Math.max(6, 2.5 / v.scale);

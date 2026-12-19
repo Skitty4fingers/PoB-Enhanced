@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Crosshair, Link2, RotateCcw, Search } from "lucide-react";
+import { Crosshair, Flame, Link2, RotateCcw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, qs } from "../../api/client";
 import { pendingFocus } from "../../components/CommandPalette";
-import { useAdvice, useBuildMutation, useReference, useReferenceCompare, useTreeLayout } from "../../api/hooks";
+import { useAdvice, useBuildMutation, useNodePower, useReference, useReferenceCompare, useTreeLayout } from "../../api/hooks";
 import type { Advice, Comparison, LayoutEdge, LayoutNode, SocketedJewel, TreeLayout, TreeNodeInfo } from "../../api/types";
 import { DeltaTable } from "../../components/DeltaTable";
 import { ErrorText } from "../../components/ErrorText";
 import { Modal } from "../../components/Modal";
 import { AdvisorPanel } from "./AdvisorPanel";
+import { heatMap, PowerPanel, type PowerView } from "./PowerPanel";
 import { TreeArt } from "./art";
 import { useAllocate } from "./useAllocate";
 import { draw, fitView, hitTest, type AdviceMarks, type View } from "./renderer";
@@ -179,6 +180,13 @@ export function TreeTab() {
   const [metric, setMetric] = useState<Advice["metric"]>("balanced");
   const [showAdvisor, setShowAdvisor] = useState(true);
   const advice = useAdvice(metric, showAdvisor);
+  const [showHeat, setShowHeat] = useState(() => localStorage.getItem("pob:tree-heat") === "1");
+  const toggleHeat = (on: boolean) => {
+    setShowHeat(on);
+    localStorage.setItem("pob:tree-heat", on ? "1" : "0");
+  };
+  const power = useNodePower(showHeat);
+  const [powerView, setPowerView] = useState<PowerView>("take");
   const marks = useMemo<AdviceMarks | undefined>(() => {
     const a = advice.data;
     if (!showAdvisor || !a) return undefined;
@@ -222,6 +230,10 @@ export function TreeTab() {
 
   const byId = useMemo(() => new Map(layout.data?.nodes.map((n) => [n.id, n]) ?? []), [layout.data]);
   const allocated = useMemo(() => new Set(layout.data?.allocated ?? []), [layout.data]);
+  const heat = useMemo(
+    () => (showHeat && power.data ? heatMap(power.data.nodes, metric, powerView, byId) : undefined),
+    [showHeat, power.data, metric, powerView, byId],
+  );
 
   const search = useQuery({
     queryKey: ["tree-search", debounced],
@@ -238,8 +250,8 @@ export function TreeTab() {
     const canvas = canvasRef.current, data = layout.data, v = viewRef.current;
     if (!canvas || !data || !v) return;
     const ctx = canvas.getContext("2d");
-    if (ctx) draw(ctx, data, byId, v, { allocated, highlighted, hovered: hover?.node.id ?? null, art, planned, advice: marks });
-  }, [layout.data, byId, allocated, highlighted, hover, art, planned, marks]);
+    if (ctx) draw(ctx, data, byId, v, { allocated, highlighted, hovered: hover?.node.id ?? null, art, planned, advice: marks, heat: heat?.heat, dead: heat?.dead });
+  }, [layout.data, byId, allocated, highlighted, hover, art, planned, marks, heat]);
 
   const fit = useCallback((onlyAllocated: boolean) => {
     const wrap = wrapRef.current, data = layout.data;
@@ -367,6 +379,11 @@ export function TreeTab() {
         </div>
         {debounced.length >= 2 && <span className="text-xs text-ink-400">{search.data?.length ?? 0} matches</span>}
         <div className="ml-auto flex gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-ink-400" title="Colour every passive by what it is worth on its own, and rank them">
+            <input type="checkbox" checked={showHeat} onChange={(e) => toggleHeat(e.target.checked)} />
+            <Flame size={12} className={showHeat ? "text-[#fb923c]" : ""} /> Heatmap
+            {showHeat && power.isFetching && <span className="text-ink-400">…</span>}
+          </label>
           <label className="flex items-center gap-1.5 text-xs text-ink-400" title="Show the advisor panel and markers">
             <input type="checkbox" checked={showAdvisor} onChange={(e) => setShowAdvisor(e.target.checked)} />
             Advisor
@@ -424,8 +441,12 @@ export function TreeTab() {
               </li>
             ))}
           </ul>
+        ) : showHeat && layout.data ? (
+          <PowerPanel nodes={power.data?.nodes} loading={power.isFetching} metric={metric} onMetric={setMetric}
+            view={powerView} onView={setPowerView} byId={byId} onShow={centerOn} />
         ) : null}
       </div>
+      <ErrorText error={power.error} />
       {choosing !== null && allocated.has(choosing) && byId.get(choosing) && (
         <ChoiceDialog node={byId.get(choosing)!} picked={layout.data?.choices?.[String(choosing)]} onClose={() => setChoosing(null)}
           onRemove={() => { refund.mutate(choosing); setChoosing(null); }} />

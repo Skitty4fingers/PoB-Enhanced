@@ -5,6 +5,26 @@ are in `CHANGELOG.md`. The version number lives in `python/pyproject.toml`.
 
 ## Unreleased
 
+- **Passive heatmap.** A Heatmap toggle in the Tree toolbar makes passives glow by what they add, with a ranked list
+  beside it: "Best to take" (value per point for the whole path) or "Taken, weakest first", where notables that add
+  nothing are marked red. Click a row to jump to the node. `GET /api/power/nodes`.
+- **Calcs tab.** PoB's own calculation sections, with the Effective / In combat / Buffed / Unbuffed modes, minion
+  stats and a filter. Click a value for PoB's breakdown, including each modifier's source. `GET /api/calcs`,
+  `GET /api/calcs/breakdown`.
+- **Stat value** (Upgrades): what one typical roll of each common stat adds to DPS and EHP, and roughly how much of
+  it +10% would take. `GET /api/power/stats`.
+- **Gear cards show what the build loses without the item**, and get a "Weighted search" trade link (every stat
+  weighted by its value to the build; it opens in your signed-in browser) and a Budget that caps both searches. "Adds #
+  to # Fire Damage" now reads as an average.
+- **Craft** (on each gear card): pick a base, up to 3 prefixes and 3 suffixes from its real mod pool, tiers and
+  rolls, see the verdict for the build as you go, then equip it or copy its text. `GET /api/craft/mods`.
+- **Since import**: the sidebar shows how far DPS and EHP have moved since the build was imported, opened or updated.
+  `GET /api/since-import`.
+- **Cyclone gains the element of the ground it spins over** (Config: ignited, chilled or shocked ground), and Wake of
+  Destruction's shocked ground is read. (`patches/poe2/0008`)
+- **Quest rewards are no longer counted twice.** Importing drops custom modifier lines that repeat a quest reward the
+  Config already grants, and Build check flags them.
+
 - **War tab: the Conquerors of Wraeclast castle war, live.** GGG's new castles API, drawn as the atlas grid: every
   castle coloured by faction, sized by commanders, its brightness from relative strength, front-line castles ringed and
   flagged ones (blood moon, under attack) marked. A castle shows its holder, how long they have held it, its neighbours,

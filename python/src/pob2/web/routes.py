@@ -597,8 +597,13 @@ def gear_slots() -> Any:
 
 
 @router.get("/gear/slot")
-def gear_slot(slot: str, metric: Literal["balanced", "dps", "ehp"] = "balanced", league: str | None = None) -> Any:
-    return svc().gear_slot(slot, metric, league)
+def gear_slot(
+    slot: str,
+    metric: Literal["balanced", "dps", "ehp"] = "balanced",
+    league: str | None = None,
+    maxPrice: float | None = Query(None, gt=0),  # noqa: N803
+) -> Any:
+    return svc().gear_slot(slot, metric, league, maxPrice)
 
 
 @router.get("/sockets")
@@ -738,6 +743,39 @@ def uniques(q: str = "", type: str | None = None, limit: int = 30) -> Any:  # no
 @router.get("/data/uniques/{name}")
 def unique(name: str) -> Any:
     return svc().call("data.unique", name=name)
+
+
+@router.get("/power/nodes")
+def power_nodes() -> Any:
+    return svc().node_power()
+
+
+@router.get("/power/stats")
+def power_stats() -> Any:
+    return svc().stat_value()
+
+
+CalcsMode = Literal["UNBUFFED", "BUFFED", "COMBAT", "EFFECTIVE"]
+
+
+@router.get("/calcs")
+def calcs(mode: CalcsMode | None = None, minion: bool = False) -> Any:
+    return svc().calcs_sections(mode, minion)
+
+
+@router.get("/calcs/breakdown")
+def calcs_breakdown(ref: str, mode: CalcsMode | None = None, minion: bool = False) -> Any:
+    return svc().calcs_breakdown(ref, mode, minion)
+
+
+@router.get("/craft/mods")
+def craft_mods(base: str, itemLevel: int = Query(82, ge=1, le=100)) -> Any:  # noqa: N803
+    return svc().craft_mods(base, itemLevel)
+
+
+@router.get("/since-import")
+def since_import() -> Any:
+    return svc().since_import()
 
 
 @router.get("/data/bases")

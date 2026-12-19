@@ -1,7 +1,7 @@
 import { AlertTriangle, Loader2, Shield, Swords } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Budget, Resource } from "../api/types";
-import { useBudget, useBuildCheck } from "../api/hooks";
+import { useBudget, useBuildCheck, useSinceImport } from "../api/hooks";
 import { healthSummary } from "../features/upgrades/HealthSection";
 import { fmtCompact, fmtNum } from "./format";
 
@@ -75,6 +75,7 @@ export function BudgetCard() {
           />
         </Hover>
       </div>
+      <SinceImportRow />
       <div className={`mt-3 space-y-2.5 border-t border-ink-700 pt-2.5 transition-opacity ${isFetching ? "opacity-60" : ""}`}>
         {b.resources.map((r) => (
           <ResourceRow key={r.key} r={r} />
@@ -95,6 +96,35 @@ export function BudgetCard() {
         </p>
       )}
     </section>
+  );
+}
+
+/** How far the build has moved from the one imported (or opened): DPS, EHP, Life and ES against that baseline. */
+function SinceImportRow() {
+  const { data } = useSinceImport();
+  if (!data) return null;
+  const { baseline: b, now } = data;
+  const pct = (a: number, z: number) => (a > 0 ? ((z - a) / a) * 100 : 0);
+  const parts = [
+    { label: "DPS", v: pct(b.dps, now.dps) },
+    { label: "EHP", v: pct(b.ehp, now.ehp) },
+  ].filter((p) => Math.abs(p.v) >= 0.05);
+  if (!parts.length) return null; // nothing changed yet: no need to say so
+  const when = new Date(b.at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const detail = [
+    `${b.label} ${when}`,
+    `DPS ${fmtNum(b.dps)} → ${fmtNum(now.dps)}`,
+    `EHP ${fmtNum(b.ehp)} → ${fmtNum(now.ehp)}`,
+    `Life ${fmtNum(b.life)} → ${fmtNum(now.life)}`,
+    ...(b.es || now.es ? [`ES ${fmtNum(b.es)} → ${fmtNum(now.es)}`] : []),
+  ].join("\n");
+  return (
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[11px] text-ink-400" title={detail}>
+      <span>Since {b.label === "Opened" ? "opened" : "import"}:</span>
+      {parts.map((p) => (
+        <span key={p.label} className={p.v > 0 ? "text-good" : "text-bad"}>{p.v > 0 ? "+" : ""}{p.v.toFixed(1)}% {p.label}</span>
+      ))}
+    </div>
   );
 }
 

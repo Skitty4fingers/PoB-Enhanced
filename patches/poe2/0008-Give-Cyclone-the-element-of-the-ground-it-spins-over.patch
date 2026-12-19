@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PoB-Enhanced <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 00:00:00 -0800
+Subject: [PATCH] Give Cyclone the element of the ground it spins over
+
+Cyclone (and Arctic Cyclone) gain 50% of their damage as extra damage of the element of the Elemental Ground they
+spin over (twister_gain_%_elemental_damage_of_corresponding_type), but the stat had no mapping, so PoB never counted
+it. Map it to Fire/Cold/Lightning gains behind Over Ignited/Chilled/Shocked Ground conditions, add those three
+checks to Cyclone's skill options, and have Wake of Destruction's "Drop Shocked Ground while moving" set the Shocked
+one: Cyclone moves you, so you are always over your own Shocked Ground. On a level 76 Master at Arms with Wake of
+Destruction this takes Cyclone from 2,699 to about 4,800 DPS, matching Solved Exile.
+---
+diff --git a/src/Data/ModCache.lua b/src/Data/ModCache.lua
+index 1dec14b4a..c4da3b839 100644
+--- a/src/Data/ModCache.lua
++++ b/src/Data/ModCache.lua
+@@ -7287,7 +7287,7 @@ c["Double Activation Delay of Curses"]={{[1]={flags=0,keywordFlags=0,name="Curse
+ c["Double Adaptation Effect"]={{[1]={[1]={globalLimit=100,globalLimitKey="LocalEffectDoubledLimit",type="Multiplier",var="LocalEffectDoubled"},flags=0,keywordFlags=0,name="LocalEffect",type="MORE",value=100},[2]={flags=0,keywordFlags=0,name="Multiplier:LocalEffectDoubled",type="OVERRIDE",value=1}}," Adaptation  "}
+ c["Double the number of your Poisons that targets can be affected by at the same time"]={{[1]={flags=0,keywordFlags=0,name="PoisonCanStack",type="FLAG",value=true},[2]={flags=0,keywordFlags=0,name="PoisonStacks",type="MORE",value=100}},nil}
+ c["Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 10% of your maximum Life"]={nil,"Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 10% of your maximum Life "}
+-c["Drop Shocked Ground while moving, lasting 8 seconds"]={nil,"Drop Shocked Ground while moving, lasting 8 seconds "}
++c["Drop Shocked Ground while moving, lasting 8 seconds"]={{[1]={flags=0,keywordFlags=0,name="Condition:OverShockedGround",type="FLAG",value=true}},nil}
+ c["During Effect, 6% reduced Damage taken of each Element for which your Uncapped Elemental Resistance is lowest"]={{[1]={[1]={stat="LightningResistTotal",thresholdStat="ColdResistTotal",type="StatThreshold",upper=true},[2]={stat="LightningResistTotal",thresholdStat="FireResistTotal",type="StatThreshold",upper=true},flags=0,keywordFlags=0,name="LightningDamageTaken",type="INC",value=-6},[2]={[1]={stat="ColdResistTotal",thresholdStat="LightningResistTotal",type="StatThreshold",upper=true},[2]={stat="ColdResistTotal",thresholdStat="FireResistTotal",type="StatThreshold",upper=true},flags=0,keywordFlags=0,name="ColdDamageTaken",type="INC",value=-6},[3]={[1]={stat="FireResistTotal",thresholdStat="LightningResistTotal",type="StatThreshold",upper=true},[2]={stat="FireResistTotal",thresholdStat="ColdResistTotal",type="StatThreshold",upper=true},flags=0,keywordFlags=0,name="FireDamageTaken",type="INC",value=-6}},nil}
+ c["During Effect, Damage Penetrates 7% Resistance of each Element for which your Uncapped Elemental Resistance is highest"]={{[1]={[1]={stat="LightningResistTotal",thresholdStat="ColdResistTotal",type="StatThreshold"},[2]={stat="LightningResistTotal",thresholdStat="FireResistTotal",type="StatThreshold"},flags=0,keywordFlags=0,name="LightningPenetration",type="BASE",value=7},[2]={[1]={stat="ColdResistTotal",thresholdStat="LightningResistTotal",type="StatThreshold"},[2]={stat="ColdResistTotal",thresholdStat="FireResistTotal",type="StatThreshold"},flags=0,keywordFlags=0,name="ColdPenetration",type="BASE",value=7},[3]={[1]={stat="FireResistTotal",thresholdStat="LightningResistTotal",type="StatThreshold"},[2]={stat="FireResistTotal",thresholdStat="ColdResistTotal",type="StatThreshold"},flags=0,keywordFlags=0,name="FirePenetration",type="BASE",value=7}},nil}
+ c["Each Arrow fired is a Crescendo, Splinter, Reversing, Diamond, Covetous, or Blunt Arrow"]={nil,"Each Arrow fired is a Crescendo, Splinter, Reversing, Diamond, Covetous, or Blunt Arrow "}
+diff --git a/src/Data/SkillStatMap.lua b/src/Data/SkillStatMap.lua
+index 32a6409f9..a62704b3d 100644
+--- a/src/Data/SkillStatMap.lua
++++ b/src/Data/SkillStatMap.lua
+@@ -1331,6 +1331,11 @@ return function(mod, flag, skill)
+ ["base_physical_damage_%_to_convert_to_chaos"] = {
+ 	mod("PhysicalDamageConvertToChaos", "BASE", nil),
+ },
++["twister_gain_%_elemental_damage_of_corresponding_type"] = {
++	mod("DamageGainAsFire", "BASE", nil, 0, 0, { type = "Condition", var = "OverIgnitedGround" }),
++	mod("DamageGainAsCold", "BASE", nil, 0, 0, { type = "Condition", var = "OverChilledGround" }),
++	mod("DamageGainAsLightning", "BASE", nil, 0, 0, { type = "Condition", var = "OverShockedGround" }),
++},
+ ["windstorm_gain_all_damage_%_as_corresponding_element_if_empowered"] = {
+ 	mod("DamageGainAsFire", "BASE", nil, 0, 0, { type = "Condition", var = "WhirlwindBuffFire" }),
+ 	mod("DamageGainAsCold", "BASE", nil, 0, 0, { type = "Condition", var = "WhirlwindBuffCold" }),
+diff --git a/src/Modules/ConfigOptions.lua b/src/Modules/ConfigOptions.lua
+index 549270ac3..e26408fa2 100644
+--- a/src/Modules/ConfigOptions.lua
++++ b/src/Modules/ConfigOptions.lua
+@@ -346,6 +346,15 @@ local configSettings = {
+ 	{ var = "channellingCycloneCheck", type = "check", label = "Are you Channelling Cyclone?", ifSkill = "Cyclone", includeTransfigured = true, apply = function(val, modList, enemyModList)
+ 		modList:NewMod("Condition:ChannellingCyclone", "FLAG", true, "Config")
+ 	end },
++	{ var = "cycloneOverIgnitedGround", type = "check", label = "Over ^xB97123Ignited ^7Ground?", ifSkill = "Cyclone", includeTransfigured = true, tooltip = "Cyclone gains 50% of its damage as extra damage of the element of the Ground it spins over.", apply = function(val, modList, enemyModList)
++		modList:NewMod("Condition:OverIgnitedGround", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
++	end },
++	{ var = "cycloneOverShockedGround", type = "check", label = "Over ^xADAA47Shocked ^7Ground?", ifSkill = "Cyclone", includeTransfigured = true, tooltip = "Cyclone gains 50% of its damage as extra damage of the element of the Ground it spins over.\nWake of Destruction drops Shocked Ground under you while you move, so it sets this by itself.", apply = function(val, modList, enemyModList)
++		modList:NewMod("Condition:OverShockedGround", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
++	end },
++	{ var = "cycloneOverChilledGround", type = "check", label = "Over ^x3F6DB3Chilled ^7Ground?", ifSkill = "Cyclone", includeTransfigured = true, tooltip = "Cyclone gains 50% of its damage as extra damage of the element of the Ground it spins over.", apply = function(val, modList, enemyModList)
++		modList:NewMod("Condition:OverChilledGround", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
++	end },
+ 	{ label = "Dark Pact:", ifSkill = "Dark Pact" },
+ 	{ var = "darkPactSkeletonLife", type = "count", label = "Skeleton ^xE05030Life:", ifSkill = "Dark Pact", tooltip = "Sets the maximum ^xE05030Life ^7of the Skeleton that is being targeted.", apply = function(val, modList, enemyModList)
+ 		modList:NewMod("SkillData", "LIST", { key = "skeletonLife", value = val }, "Config", { type = "SkillName", skillName = "Dark Pact" })

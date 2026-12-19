@@ -668,6 +668,8 @@ export interface GearSlot {
   itemSocket?: boolean;
   item?: { name: string; rarity: string; baseName: string; title?: string };
   modsWorth?: Gain;
+  /** What the build loses with the slot empty. */
+  itemWorth?: Gain;
   mods?: GearMod[];
   deadMods?: number;
   lookFor?: { id: string; text: string; value: number; percent: number }[];
@@ -976,4 +978,84 @@ export interface CastleWar {
   /** Castle art files installed on the server (GGG's art, extracted locally; empty in public builds). */
   art: string[];
   note: string;
+}
+
+/** One passive's value on its own (tree heatmap). Taken: what refunding it would cost, as a positive number. */
+export interface NodePower {
+  id: number;
+  taken?: boolean;
+  dps: number;
+  ehp: number;
+  points: number;
+  /** Untaken notables/keystones: the whole path to them. */
+  pathDps?: number;
+  pathEhp?: number;
+  unread?: boolean;
+}
+
+/** A typical roll of a common stat and what it adds. */
+export interface StatValue {
+  text: string;
+  label: string;
+  unit: number;
+  unitMax?: number;
+  dpsPercent: number;
+  ehpPercent: number;
+}
+
+export interface CalcsCell {
+  text: string;
+  ref?: string;
+  breakdown?: boolean;
+}
+
+export interface CalcsSection {
+  id: string;
+  group: number;
+  color?: string;
+  width: number;
+  subsections: { label: string; extra?: string; rows: { label?: string; color?: string; cells: CalcsCell[] }[] }[];
+}
+
+export interface CalcsData {
+  skill?: string;
+  mode: "UNBUFFED" | "BUFFED" | "COMBAT" | "EFFECTIVE";
+  hasMinion: boolean;
+  sections: CalcsSection[];
+}
+
+export type CalcsBreakdownSection =
+  | { type: "text"; lines: string[] }
+  | { type: "table"; label?: string; footer?: string; cols: { key: string; label: string; right?: boolean }[]; rows: Record<string, string>[] };
+
+export interface CraftTier {
+  id: string;
+  tier: number;
+  level: number;
+  affix?: string;
+  lines: string[];
+}
+
+export interface CraftFamily {
+  type: "Prefix" | "Suffix";
+  family: string;
+  tiers: CraftTier[];
+}
+
+export interface CraftMods {
+  base: { name: string; type: string; subType?: string; level?: number; implicits: string[] };
+  itemLevel: number;
+  families: CraftFamily[];
+}
+
+export interface Headline {
+  dps: number;
+  ehp: number;
+  life: number;
+  es: number;
+}
+
+export interface SinceImport {
+  baseline: Headline & { label: string; at: number };
+  now: Headline;
 }
